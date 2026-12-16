@@ -83,7 +83,7 @@ pub struct ValidationErrorDetail {
    - `metadata.version` deve ser estritamente `"1.0"`. Qualquer outro valor (ex: `"2.0"`) é rejeitado com mensagem no caminho `metadata.version`.
    - `userAnnotations.schemaVersion` deve ser estritamente `"1.0"`.
 2. **Campos Obrigatórios:** Ausência de campos indispensáveis (`metadata`, `authenticatedUser`, `name`, `fullName`, `owner`, `id`) emite mensagens no formato `<caminho>: campo obrigatório ausente`.
-3. **Formatação de Datas:** `createdAt`, `updatedAt`, `pushedAt`, `referenceDate`, `exportedAt` e `deletedAt` são validados contra a gramática estrita de RFC 3339 / ISO 8601. Strings arbitrárias ou timestamps corrompidos são rejeitados com `data inválida (esperado formato ISO 8601 / RFC 3339)`.
+3. **Formatação de Datas:** `createdAt`, `updatedAt`, `pushedAt`, `referenceDate`, `exportedAt`, `deletedAt`, `relationships[].createdAt`/`updatedAt` e `potentialAssessments[].updatedAt` são validados contra a gramática estrita de RFC 3339 / ISO 8601. Strings arbitrárias ou timestamps corrompidos são rejeitados com `data inválida (esperado formato ISO 8601 / RFC 3339)`.
 4. **Limites de Escores:** Escores de indicadores pré-computados devem residir no intervalo `[0, 100]`.
 5. **Unicidade de Identidades:** Repositórios e organizações com identificadores (`id`) duplicados geram erro de validação imediato, prevenindo estados corrompidos no grafo e no armazenamento.
 6. **Consistência de Metadados:** Se `metadata.totalRepositories` divergir da contagem de elementos na lista `repositories`, a validação aponta a incongruência no caminho `metadata.totalRepositories`.
@@ -111,16 +111,15 @@ Soma Total                     100%
 #### 1. Infraestrutura de Testes (25%)
 - **Evidências:** Diretórios e arquivos de teste detectados (`test_evidence`).
 - **Pontuação:**
-  - `test_evidence.len() >= 2`: Score 100 (`passed`).
-  - `test_evidence.len() == 1`: Score 70 (`partial`).
-  - `test_evidence.is_empty()`: Score 0 (`failed`).
+  - `hasTests && test_evidence.len() >= 2`: Score 100 (`passed`).
+  - `hasTests && test_evidence.len() == 1`: Score 70 (`partial`).
+  - Sem `hasTests` ou sem evidências: Score 0 (`failed`); árvore truncada sem testes: `unknown`.
 
 #### 2. Configuração de CI (20%)
 - **Evidências:** Workflows de CI detectados (`ci_evidence`), tais como `.github/workflows/` ou `.gitlab-ci.yml`.
 - **Pontuação:**
-  - `ci_evidence.len() >= 2`: Score 100 (`passed`).
-  - `ci_evidence.len() == 1`: Score 80 (`passed`).
-  - `ci_evidence.is_empty()`: Score 0 (`failed`).
+  - `hasCI == true`: Score 100 (`passed`), sem gradação por contagem de evidências.
+  - `hasCI == false`: Score 0 (`failed`); com árvore truncada, `unknown`.
 
 #### 3. Documentação do Projeto (25%)
 - **Pontuação Cumulativa (máx 100):**
@@ -137,8 +136,8 @@ Calculada exclusivamente a partir da diferença em dias corridos entre `referenc
 - $\le 90$ dias: Score 80 (`passed`)
 - $\le 180$ dias: Score 60 (`partial`)
 - $\le 365$ dias: Score 40 (`partial`)
-- $\le 730$ dias (2 anos): Score 20 (`failed`)
-- $> 730$ dias: Score 0 (`failed`)
+- $> 365$ dias: Score 15 (`failed`)
+- `pushedAt` ou `referenceDate` inválidos: `unknown`, Score 0 (ausência de evidência não reprova nem aprova).
 
 #### 5. Sinais de Manutenção (15%)
 - **Repositório Arquivado (`archived == true`):** Score fixo de 10 (`failed`).
@@ -165,7 +164,7 @@ O NEXO segue o princípio da **transparência e honestidade epistemológica**: a
 1. **Árvore de Arquivos Não Inspecionada (`tree_inspected == false`):**
    - Os indicadores de Teste e CI retornam `status: IndicatorStatus::Unknown`, `score: 0`.
    - Limitações explicitam: *"A ausência de acesso à árvore impede checar arquivos. Não foi presumido resultado negativo."*
-   - O indicador de Documentação computa apenas os pontos de descrição pública do repositório (máx 20) com status `Unknown`.
+   - O indicador de Documentação retorna Score 40 com status `Unknown` se houver descrição pública válida (> 5 unidades UTF-16 após trim), ou 0/`Unknown` sem descrição.
 2. **Árvore Truncada pelo GitHub (`tree_truncated == true`):**
    - Se nenhuma evidência positiva de testes for localizada, o status retornado é `Unknown` (e não `Failed`), pois arquivos de teste podem ter sido omitidos em subdiretórios profundos além do limite da API.
 3. **Erros de Inspeção (`inspection_error`):**
@@ -218,12 +217,12 @@ Arestas direcionadas em sentidos opostos (`A -> B` e `B -> A`) produzem chaves d
 
 ## 9. Matriz de Equivalência Transversal (23 Cenários)
 
-Para assegurar 100% de paridade entre TypeScript e Rust, foi construída uma matriz executável de 23 cenários sintéticos em `fixtures/domain/`:
+Para verificar a paridade entre TypeScript e Rust, foi construída uma matriz executável de 23 cenários sintéticos em `fixtures/domain/` (comparação integral de saídas; bordas unicode/regex documentadas na §11):
 
 | ID | Cenário / Fixture | Tipo | Invariante Comprovado |
 |---|---|---|---|
 | 01 | `valid_complete_snapshot.json` | Válido | Snapshot canônico com repositórios, orgs, relações e anotações completas. |
-| 02 | `valid_with_defaults_and_optionals_missing.json` | Válido | Tolerância a campos opcionais nulos ou coleções omitidas com defaults seguros. |
+| 02 | `valid_with_defaults_and_optionals_missing.json` | Válido | Campos opcionais ausentes e coleções omitidas com defaults seguros (`null` em opcional é rejeitado). |
 | 03 | `empty_snapshot.json` | Válido | Snapshot com 0 repositórios, 0 organizações e 0 relações. |
 | 04 | `archived_repository.json` | Válido | Repositório arquivado recebe score 10 em manutenção (`failed`). |
 | 05 | `disabled_repository.json` | Válido | Repositório desativado recebe score 0 na base de manutenção (`partial`). |
@@ -231,7 +230,7 @@ Para assegurar 100% de paridade entre TypeScript e Rust, foi construída uma mat
 | 07 | `truncated_tree.json` | Válido | Árvore truncada pelo GitHub emite `unknown` para ausência de testes. |
 | 08 | `inspection_error.json` | Válido | Erros de inspeção de árvore são registrados estruturadamente nos inputs. |
 | 09 | `different_affiliations.json` | Válido | Exercício completo de `owner`, `collaborator` e `organization_member`. |
-| 10 | `large_ids_and_renamed_entities.json` | Válido | Identificadores de 64 bits (`> 2^31 - 1` e até `8589934592`) sem perda de precisão. |
+| 10 | `large_ids_and_renamed_entities.json` | Válido | Identificadores grandes (`> 2^31 - 1`, até o teto do contrato `2^53 - 1`) sem perda de precisão; acima do teto, rejeitado nos dois lados. |
 | 11 | `precomputed_indicators.json` | Válido | Paridade de serde para snapshots que já contêm indicadores calculados. |
 | 12 | `unknown_and_partial_indicators.json` | Válido | Normalização ponderada com múltiplos indicadores `partial` e `unknown`. |
 | 13 | `belongs_to_relations.json` | Válido | Extração estrita de relações de afiliação e pertencimento a organizações. |
@@ -247,8 +246,8 @@ Para assegurar 100% de paridade entre TypeScript e Rust, foi construída uma mat
 | 23 | `inconsistent_identities.json` | Inválido | Rejeição por IDs duplicados e divergência na contagem de `totalRepositories`. |
 
 ### 9.1 Comandos de Execução e Reprodução
-- **Referência TypeScript:** `npm run test:parity` (executa `scripts/run-parity-check.ts` e valida as golden outputs em `fixtures/domain/expected/`).
-- **Oráculo Rust:** `cargo test -p nexo-domain --test equivalence_runner` (avalia cada cenário em Rust e compara campo a campo com a golden output).
+- **Referência TypeScript:** `npm run test:parity` **verifica** a saída TS contra os goldens commitados e falha (exit != 0) em divergência. Regenerar goldens é explícito e separado: `npm run test:parity:generate` (`--write`), sempre com revisão do diff.
+- **Oráculo Rust:** `cargo test -p nexo-domain --test equivalence_runner` compara a saída Rust **integral** com o golden: indicadores incl. `inputs`, relações incl. `evidence`/`description`/`createdAt`, anotações incl. `authenticatedUser` e assessments completos, e erros de validação com caminho e mensagem.
 - **Suíte Completa:**
   ```bash
   npm run test:parity && cargo test -p nexo-domain --test equivalence_runner
@@ -280,6 +279,12 @@ nexo-domain (Crate de Domínio Pura)
 
 ## 11. Divergências Justificadas e Evolução de Versões
 
-1. **Validação Rigorosa de Datas e Identidades:** O TypeScript histórico tratava datas apenas superficialmente via Zod `.string()`. Em Rust e na suite alinhada de TypeScript, datas são estritamente validadas quanto ao formato RFC 3339 / ISO 8601, e duplicações de IDs de repositório são expressamente proibidas. Essa rigidez adicional foi estendida a ambas as linguagens e verificada pelos cenários 22 e 23.
-2. **Aliasing Permissivo para `hasCI`:** Para garantir que arquivos gravados por versões antigas da CLI Node continuem legíveis pelo motor Rust sem migração manual, `has_ci` aceita tanto `hasCI` quanto `hasCi`.
-3. **Evolução de Esquema:** O formato Snapshot 1.0 é imutável. Caso versões futuras do NEXO demandem campos adicionais, será introduzido o schema 1.1 ou 2.0 com conversor/migrador formal e explícito, preservando sempre a retrocompatibilidade com arquivos legados existentes.
+Correções da revisão da issue #12 (branch `muse/m1-domain-parity-fixes`) alinharam TS e Rust; os itens abaixo são as divergências **em relação ao TS histórico**, aplicadas igualmente nos dois lados e registradas como divergência versionada do contrato 1.0 (sem mudança de formato):
+
+1. **Validação estrita idêntica nos dois lados:** datas na gramática única RFC 3339 com fuso ou `YYYY-MM-DD` (UTC) — datetimes ingênuos, formatos livres, separador espaço, `t`/`z` minúsculos e leap second rejeitados; IDs positivos e únicos (repositórios e organizações) até o teto `2^53 - 1`; contagens/`sizeKb`/`languages` inteiros não-negativos (float integral em JSON, ex. `5.0`, é lido como inteiro nos dois lados); escores inteiros 0–100; `name`/`fullName`/`login`/`authenticatedUser` não-vazios. Erros com caminho tipado e mensagens idênticas nos dois validadores.
+2. **Null × ausente conforme o contrato:** campos anuláveis obrigatórios (`description`, `primaryLanguage`, `Organization.description`) devem estar presentes; campos opcionais rejeitam `null` e são omitidos na serialização quando ausentes. Coleções de anotações ausentes usam default; `null` é rejeitado. Round-trip não adiciona campos e é idempotente. Campos desconhecidos são descartados nos dois lados (zod/serde), de forma documentada.
+3. **Determinismo:** merge de anotações ordenado por chave lógica, assessments em ordem numérica de chave, `authenticatedUser` vazio equivale a ausente, `exportedAt` gerado em ISO 8601 com milissegundos `Z`; extração de relações sem relógio de parede, duplicatas de `fullName` colapsam num único alvo e a evidência de manifesto é escolhida em ordem alfabética de pacote. Descrição conta unidades UTF-16 nos dois lados.
+4. **Aliasing Permissivo para `hasCI`:** arquivos gravados por versões antigas da CLI Node continuam legíveis: `hasCi` é aceito na entrada e normalizado para `hasCI` na saída, nos dois lados.
+5. **`fork_of` — bloqueado por contrato (aguarda aprovação do mantenedor):** o Snapshot 1.0 não possui campo de origem do fork (`parent`/`source`); só o booleano `fork`. Sem evidência explícita de origem, nenhuma aresta `fork_of` é extraída (nem fabricada) — a fixture `fork_with_proven_origin` carrega a relação pré-gravada no snapshot. **Proposta de extensão de contrato:** adicionar `parentFullName: string | null` (obrigatório e anulável) ao modelo de repositório numa revisão 1.1, preenchido pelo sincronizador a partir de `parent.full_name` da API do GitHub; a extração passaria a gerar `fork_of` somente quando `fork == true`, `parentFullName` presente e o pai existir no snapshot. Não implementado sem aprovação, por ser mudança de contrato.
+6. **`report.ts` fora do escopo da #3:** `generateMarkdownReport` é responsabilidade da issue #4 (persistência, importação/exportação e relatórios completos em Rust); não foi portado na #3 e permanece apenas no TS legado até lá.
+7. **Evolução de Esquema:** O formato Snapshot 1.0 é imutável. Caso versões futuras do NEXO demandem campos adicionais, será introduzido o schema 1.1 ou 2.0 com conversor/migrador formal e explícito, preservando sempre a retrocompatibilidade com arquivos legados existentes.
