@@ -32,6 +32,9 @@ snapshots/
 annotations/
 *annotations*.json
 *.annotations.json
+# Exceção: fixture sintética de paridade (dados fictícios, sem anotações reais)
+!fixtures/domain/annotations_and_tombstones.json
+!fixtures/domain/expected/annotations_and_tombstones.expected.json
 
 # Rust build artifacts
 target/
