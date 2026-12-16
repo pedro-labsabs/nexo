@@ -97,12 +97,31 @@ pub fn extract_explicit_relationships(
 ) -> Vec<Relationship> {
     let mut relationships = Vec::new();
 
-    // 1. Relações de Pertencimento (belongs_to): Repo -> Org/Owner
+    // Índice por fullName (minúsculas): duplicatas colapsam num único alvo,
+    // última ocorrência vence, ordem da primeira inserção — igual ao Map do TS.
+    let mut known_repos: Vec<&Repository> = Vec::new();
     for repo in repos {
+        let key = repo.full_name.to_lowercase();
+        match known_repos
+            .iter_mut()
+            .find(|r| r.full_name.to_lowercase() == key)
+        {
+            Some(slot) => *slot = repo,
+            None => known_repos.push(repo),
+        }
+    }
+
+    // Fonte com createdAt inválido/vazio não gera relações: emitir
+    // createdAt inválido violaria o próprio contrato (snapshots validados
+    // sempre têm createdAt válido, então nada se perde no caminho normal).
+    let valid_source = |repo: &Repository| crate::annotations::is_valid_date(&repo.created_at);
+
+    // 1. Relações de Pertencimento (belongs_to): Repo -> Org/Owner
+    for repo in repos.iter().filter(|r| valid_source(r)) {
         let owner_login = &repo.owner.login;
         if let Some(org_match) = orgs
             .iter()
-            .find(|o| o.login.eq_ignore_ascii_case(owner_login))
+            .find(|o| o.login.to_lowercase() == owner_login.to_lowercase())
         {
             relationships.push(Relationship {
                 id: format!("rel_belongs_{}_{}", repo.id, org_match.id),
@@ -125,13 +144,13 @@ pub fn extract_explicit_relationships(
     }
 
     // 2. Relações Verificadas entre Repositórios a partir de documentação (README)
-    for repo in repos {
+    for repo in repos.iter().filter(|r| valid_source(r)) {
         let readme = match readme_contents_map.get(&repo.id) {
             Some(content) if !content.is_empty() => content,
             _ => continue,
         };
 
-        for target_repo in repos {
+        for target_repo in &known_repos {
             if target_repo.id == repo.id {
                 continue;
             }
@@ -172,7 +191,7 @@ pub fn extract_explicit_relationships(
     // 3. Relações Verificadas entre Repositórios a partir de manifestos (ex: package.json)
     // REGRA ESTRITA: apenas referências explícitas verificáveis (URLs github/git),
     // sem inferir por mero nome do pacote no registro npm.
-    for repo in repos {
+    for repo in repos.iter().filter(|r| valid_source(r)) {
         let manifest_str = match manifest_contents_map.get(&repo.id) {
             Some(s) if !s.is_empty() => s,
             _ => continue,
@@ -196,13 +215,15 @@ pub fn extract_explicit_relationships(
                 None => continue,
             };
 
-            for (dep_pkg_name, dep_target_val) in section_obj {
+            let mut dep_entries: Vec<(&String, &serde_json::Value)> = section_obj.iter().collect();
+            dep_entries.sort_by(|a, b| a.0.cmp(b.0));
+            for (dep_pkg_name, dep_target_val) in dep_entries {
                 let dep_target = match dep_target_val.as_str() {
                     Some(s) => s,
                     None => continue,
                 };
 
-                for target_repo in repos {
+                for target_repo in &known_repos {
                     if target_repo.id == repo.id {
                         continue;
                     }
@@ -248,5 +269,8 @@ pub fn extract_explicit_relationships(
         }
     }
 
+    // Deduplicação final por id estável (primeira ocorrência vence).
+    let mut seen_ids = std::collections::HashSet::new();
+    relationships.retain(|r| seen_ids.insert(r.id.clone()));
     relationships
 }
