@@ -2,7 +2,8 @@
   "scenario": "invalid_types_and_malformed_dates",
   "valid": false,
   "validationErrors": [
-    "repositories.0.id: Expected number, received string"
+    "metadata.createdAt: data inválida (esperado formato ISO 8601 / RFC 3339)",
+    "repositories[0].id: ID inválido"
   ],
   "indicators": [],
   "extractedRelationships": [],
