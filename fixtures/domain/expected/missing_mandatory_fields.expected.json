@@ -2,9 +2,9 @@
   "scenario": "missing_mandatory_fields",
   "valid": false,
   "validationErrors": [
-    "metadata.authenticatedUser: Required",
-    "repositories.0.nodeId: Required",
-    "repositories.0.name: Required"
+    "metadata.authenticatedUser: campo obrigatório ausente",
+    "repositories[0].nodeId: campo obrigatório ausente",
+    "repositories[0].name: campo obrigatório ausente"
   ],
   "indicators": [],
   "extractedRelationships": [],
