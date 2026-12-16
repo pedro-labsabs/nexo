@@ -92,8 +92,14 @@ export function runScenario(scenarioName: string, rawJson: any): ParityScenarioR
   };
 }
 
-export function main() {
-  if (!fs.existsSync(expectedDir)) {
+/**
+ * Por padrão VERIFICA: compara a saída TS de cada cenário com o golden
+ * commitado em fixtures/domain/expected/ e sai com código != 0 em qualquer
+ * divergência. Com `--write`, regenera os goldens (uso explícito e revisado).
+ */
+export function main(argv: string[] = process.argv.slice(2)) {
+  const write = argv.includes('--write');
+  if (write && !fs.existsSync(expectedDir)) {
     fs.mkdirSync(expectedDir, { recursive: true });
   }
 
@@ -103,11 +109,12 @@ export function main() {
     .sort();
 
   console.log(`\n===============================================================`);
-  console.log(` NEXO Domain TS Reference Parity Harness`);
+  console.log(
+    ` NEXO Domain TS Reference Parity Harness (${write ? 'GENERATE' : 'VERIFY'})`
+  );
   console.log(` Evaluated Scenarios: ${files.length} fixtures in fixtures/domain/`);
   console.log(`===============================================================\n`);
 
-  const allPassed = true;
   const summary: Array<{
     scenario: string;
     valid: boolean;
@@ -116,20 +123,34 @@ export function main() {
     hasAnnotations: boolean;
     status: string;
   }> = [];
+  const failures: string[] = [];
 
   for (const file of files) {
     const scenarioName = path.basename(file, '.json');
     const filePath = path.join(fixturesDir, file);
     const expectedPath = path.join(expectedDir, `${scenarioName}.expected.json`);
 
-    const rawContent = fs.readFileSync(filePath, 'utf-8');
-    const rawJson = JSON.parse(rawContent);
-
+    const rawJson = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
     const result = runScenario(scenarioName, rawJson);
-
-    // Save or verify expected file
     const formatted = JSON.stringify(result, null, 2) + '\n';
-    fs.writeFileSync(expectedPath, formatted, 'utf-8');
+
+    let status = 'PASS';
+    if (write) {
+      fs.writeFileSync(expectedPath, formatted, 'utf-8');
+      status = 'WRITTEN';
+    } else if (!fs.existsSync(expectedPath)) {
+      status = 'FAIL (golden ausente)';
+      failures.push(`${scenarioName}: golden ausente em ${expectedPath}`);
+    } else {
+      const expected = fs.readFileSync(expectedPath, 'utf-8');
+      if (expected !== formatted) {
+        status = 'FAIL (divergência)';
+        failures.push(
+          `${scenarioName}: saída TS diverge do golden commitado. ` +
+            `Se a mudança for intencional, regenere com "npm run test:parity:generate" e revise o diff.`
+        );
+      }
+    }
 
     summary.push({
       scenario: scenarioName,
@@ -137,17 +158,23 @@ export function main() {
       repos: result.indicators.length,
       extractedRels: result.extractedRelationships.length,
       hasAnnotations: result.mergedAnnotations !== null,
-      status: 'PASS',
+      status,
     });
   }
 
-  // Print table
   console.table(summary);
 
-  console.log(`\n✔ All ${files.length} scenarios executed and golden outputs generated in fixtures/domain/expected/`);
-  if (!allPassed) {
+  if (failures.length > 0) {
+    console.error(`\n✘ Parity check FAILED (${failures.length} cenário(s)):`);
+    for (const failure of failures) console.error(`  - ${failure}`);
     process.exit(1);
   }
+
+  console.log(
+    write
+      ? `\n✔ ${files.length} golden outputs generated in fixtures/domain/expected/`
+      : `\n✔ All ${files.length} scenarios match the committed golden outputs`
+  );
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
