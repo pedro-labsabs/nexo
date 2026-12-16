@@ -16,31 +16,18 @@ fn get_repo_root() -> PathBuf {
         .to_path_buf()
 }
 
-const ALL_SCENARIOS: &[&str] = &[
-    "valid_complete_snapshot",
-    "valid_with_defaults_and_optionals_missing",
-    "empty_snapshot",
-    "archived_repository",
-    "disabled_repository",
-    "uninspected_tree",
-    "truncated_tree",
-    "inspection_error",
-    "different_affiliations",
-    "large_ids_and_renamed_entities",
-    "precomputed_indicators",
-    "unknown_and_partial_indicators",
-    "belongs_to_relations",
-    "explicit_readme_references",
-    "explicit_manifest_dependencies",
-    "manual_and_automatic_relations",
-    "fork_with_proven_origin",
-    "fork_without_proven_origin",
-    "annotations_and_tombstones",
-    "unknown_version",
-    "missing_mandatory_fields",
-    "invalid_types_and_malformed_dates",
-    "inconsistent_identities",
-];
+/// Cenários obrigatórios da matriz de paridade (23).
+///
+/// FONTE ÚNICA: `fixtures/scenarios.json`, lida também pelo harness TS
+/// (`scripts/run-parity-check.ts`) — não existe lista espelhada para
+/// dessincronizar. Ao adicionar/remover um cenário, atualize esse arquivo
+/// (e o ADR 0003, §9) no mesmo commit.
+fn all_scenarios() -> Vec<String> {
+    let path = get_repo_root().join("fixtures").join("scenarios.json");
+    let text =
+        std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("lendo {}: {e}", path.display()));
+    serde_json::from_str(&text).expect("fixtures/scenarios.json deve ser array de strings")
+}
 
 #[test]
 fn test_all_23_scenarios_exist() {
@@ -48,7 +35,7 @@ fn test_all_23_scenarios_exist() {
     let fixtures_dir = root.join("fixtures").join("domain");
     let expected_dir = fixtures_dir.join("expected");
 
-    for scenario in ALL_SCENARIOS {
+    for scenario in &all_scenarios() {
         let fixture_path = fixtures_dir.join(format!("{scenario}.json"));
         let expected_path = expected_dir.join(format!("{scenario}.expected.json"));
         assert!(
@@ -74,7 +61,7 @@ fn test_cross_language_domain_equivalence_matrix() {
     let fixtures_dir = root.join("fixtures").join("domain");
     let expected_dir = fixtures_dir.join("expected");
 
-    for scenario in ALL_SCENARIOS {
+    for scenario in &all_scenarios() {
         let fixture_path = fixtures_dir.join(format!("{scenario}.json"));
         let expected_path = expected_dir.join(format!("{scenario}.expected.json"));
 
