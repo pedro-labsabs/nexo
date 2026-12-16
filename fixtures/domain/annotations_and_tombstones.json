@@ -1,0 +1,344 @@
+{
+  "metadata": {
+    "version": "1.0",
+    "createdAt": "2026-11-01T12:00:00.000Z",
+    "referenceDate": "2026-11-01T12:00:00.000Z",
+    "authenticatedUser": "synthetic-tester",
+    "totalRepositories": 2,
+    "incompleteSync": false,
+    "syncWarnings": []
+  },
+  "organizations": [
+    {
+      "id": 901,
+      "login": "synthetic-org",
+      "name": "Synthetic Org Ltd",
+      "avatarUrl": "https://example.com/synth-org.png",
+      "description": "Synthetic testing organization",
+      "repositoryCount": 2
+    }
+  ],
+  "repositories": [
+    {
+      "id": 1001,
+      "nodeId": "R_synth_1001",
+      "name": "synthetic-core",
+      "fullName": "synthetic-org/synthetic-core",
+      "owner": {
+        "login": "synthetic-org",
+        "id": 901,
+        "avatarUrl": "https://example.com/synth-org.png",
+        "type": "Organization"
+      },
+      "isPrivate": false,
+      "htmlUrl": "https://github.com/synthetic-org/synthetic-core",
+      "description": "High performance synthetic core library",
+      "fork": false,
+      "createdAt": "2025-01-10T10:00:00.000Z",
+      "updatedAt": "2026-10-25T14:00:00.000Z",
+      "pushedAt": "2026-10-25T14:00:00.000Z",
+      "sizeKb": 1500,
+      "stargazersCount": 120,
+      "watchersCount": 15,
+      "openIssuesCount": 3,
+      "forksCount": 8,
+      "primaryLanguage": "TypeScript",
+      "languages": {
+        "TypeScript": 85000,
+        "CSS": 5000
+      },
+      "archived": false,
+      "disabled": false,
+      "defaultBranch": "main",
+      "affiliation": "organization_member",
+      "treeSignals": {
+        "hasTests": true,
+        "testEvidence": [
+          "tests/core.test.ts",
+          "vitest.config.ts"
+        ],
+        "hasCI": true,
+        "ciEvidence": [
+          ".github/workflows/ci.yml"
+        ],
+        "hasDocumentation": true,
+        "documentationEvidence": [
+          "docs/architecture.md"
+        ],
+        "readmeFound": true,
+        "readmePath": "README.md",
+        "contributingFound": true,
+        "licenseFileFound": true,
+        "packageJsonFound": true,
+        "isEmptyRepo": false,
+        "treeTruncated": false,
+        "treeInspected": true
+      }
+    },
+    {
+      "id": 1002,
+      "nodeId": "R_synth_1002",
+      "name": "synthetic-cli",
+      "fullName": "synthetic-org/synthetic-cli",
+      "owner": {
+        "login": "synthetic-org",
+        "id": 901,
+        "avatarUrl": "https://example.com/synth-org.png",
+        "type": "Organization"
+      },
+      "isPrivate": false,
+      "htmlUrl": "https://github.com/synthetic-org/synthetic-cli",
+      "description": "Synthetic command-line interface tool",
+      "fork": false,
+      "createdAt": "2025-03-15T09:00:00.000Z",
+      "updatedAt": "2026-10-20T11:00:00.000Z",
+      "pushedAt": "2026-10-20T11:00:00.000Z",
+      "sizeKb": 900,
+      "stargazersCount": 45,
+      "watchersCount": 6,
+      "openIssuesCount": 1,
+      "forksCount": 2,
+      "primaryLanguage": "Rust",
+      "languages": {
+        "Rust": 42000
+      },
+      "archived": false,
+      "disabled": false,
+      "defaultBranch": "main",
+      "affiliation": "organization_member",
+      "treeSignals": {
+        "hasTests": true,
+        "testEvidence": [
+          "tests/cli_tests.rs"
+        ],
+        "hasCI": false,
+        "ciEvidence": [],
+        "hasDocumentation": true,
+        "documentationEvidence": [],
+        "readmeFound": true,
+        "readmePath": "README.md",
+        "contributingFound": false,
+        "licenseFileFound": true,
+        "packageJsonFound": false,
+        "isEmptyRepo": false,
+        "treeTruncated": false,
+        "treeInspected": true
+      }
+    }
+  ],
+  "relationships": [
+    {
+      "id": "rel_belongs_1001_901",
+      "source": "1001",
+      "target": "901",
+      "sourceType": "repository",
+      "targetType": "organization",
+      "type": "belongs_to",
+      "provenance": "automatic",
+      "verified": true,
+      "evidence": "Repositório synthetic-org/synthetic-core pertence à organização synthetic-org",
+      "description": "Membro da organização synthetic-org",
+      "createdAt": "2025-01-10T10:00:00.000Z"
+    },
+    {
+      "id": "rel_belongs_1002_901",
+      "source": "1002",
+      "target": "901",
+      "sourceType": "repository",
+      "targetType": "organization",
+      "type": "belongs_to",
+      "provenance": "automatic",
+      "verified": true,
+      "evidence": "Repositório synthetic-org/synthetic-cli pertence à organização synthetic-org",
+      "description": "Membro da organização synthetic-org",
+      "createdAt": "2025-03-15T09:00:00.000Z"
+    }
+  ],
+  "userAnnotations": {
+    "schemaVersion": "1.0",
+    "exportedAt": "2026-11-01T12:00:00.000Z",
+    "authenticatedUser": "",
+    "manualRelationships": [
+      {
+        "id": "rel_keep_tie",
+        "source": "1001",
+        "target": "1002",
+        "sourceType": "repository",
+        "targetType": "repository",
+        "type": "custom",
+        "provenance": "manual",
+        "verified": false,
+        "description": "local tie",
+        "createdAt": "2026-10-01T00:00:00.000Z",
+        "updatedAt": "2026-10-10T00:00:00.000Z"
+      },
+      {
+        "id": "rel_newer",
+        "source": "1002",
+        "target": "1001",
+        "sourceType": "repository",
+        "targetType": "repository",
+        "type": "custom",
+        "provenance": "manual",
+        "verified": false,
+        "description": "local old",
+        "createdAt": "2026-10-01T00:00:00.000Z",
+        "updatedAt": "2026-10-01T00:00:00.000Z"
+      },
+      {
+        "id": "rel_deleted",
+        "source": "1001",
+        "target": "901",
+        "sourceType": "repository",
+        "targetType": "organization",
+        "type": "custom",
+        "provenance": "manual",
+        "verified": false,
+        "description": "sera excluida",
+        "createdAt": "2026-10-01T00:00:00.000Z",
+        "updatedAt": "2026-10-01T00:00:00.000Z"
+      },
+      {
+        "id": "rel_recreated",
+        "source": "1002",
+        "target": "901",
+        "sourceType": "repository",
+        "targetType": "organization",
+        "type": "custom",
+        "provenance": "manual",
+        "verified": false,
+        "description": "recriada apos tombstone",
+        "createdAt": "2026-10-20T00:00:00.000Z",
+        "updatedAt": "2026-10-20T00:00:00.000Z"
+      }
+    ],
+    "deletedRelationships": [
+      {
+        "id": "tomb_recreated",
+        "source": "1002",
+        "target": "901",
+        "type": "custom",
+        "deletedAt": "2026-10-15T00:00:00.000Z"
+      }
+    ],
+    "potentialAssessments": {
+      "2": {
+        "repositoryId": 2,
+        "strategicValue": "low",
+        "commercialPotential": "none",
+        "tags": [],
+        "updatedAt": "2026-10-01T00:00:00.000Z"
+      },
+      "10": {
+        "repositoryId": 10,
+        "strategicValue": "low",
+        "commercialPotential": "none",
+        "tags": [],
+        "updatedAt": "2026-10-10T00:00:00.000Z"
+      },
+      "1001": {
+        "repositoryId": 1001,
+        "strategicValue": "medium",
+        "commercialPotential": "experimental",
+        "tags": [
+          "local"
+        ],
+        "updatedAt": "2026-10-01T00:00:00.000Z"
+      }
+    }
+  },
+  "incomingAnnotations": {
+    "schemaVersion": "1.0",
+    "exportedAt": "2026-11-01T12:00:00.000Z",
+    "authenticatedUser": "synthetic-tester",
+    "manualRelationships": [
+      {
+        "id": "rel_keep_tie",
+        "source": "1001",
+        "target": "1002",
+        "sourceType": "repository",
+        "targetType": "repository",
+        "type": "custom",
+        "provenance": "manual",
+        "verified": false,
+        "description": "incoming tie (perde)",
+        "createdAt": "2026-10-01T00:00:00.000Z",
+        "updatedAt": "2026-10-10T00:00:00.000Z"
+      },
+      {
+        "id": "rel_newer",
+        "source": "1002",
+        "target": "1001",
+        "sourceType": "repository",
+        "targetType": "repository",
+        "type": "custom",
+        "provenance": "manual",
+        "verified": false,
+        "description": "incoming newer (vence)",
+        "createdAt": "2026-10-01T00:00:00.000Z",
+        "updatedAt": "2026-10-20T00:00:00.000Z"
+      },
+      {
+        "id": "rel_deleted",
+        "source": "1001",
+        "target": "901",
+        "sourceType": "repository",
+        "targetType": "organization",
+        "type": "custom",
+        "provenance": "manual",
+        "verified": false,
+        "description": "tentativa de ressurreicao",
+        "createdAt": "2026-10-01T00:00:00.000Z",
+        "updatedAt": "2026-10-01T00:00:00.000Z"
+      },
+      {
+        "id": "rel_incoming_only",
+        "source": "901",
+        "target": "1001",
+        "sourceType": "organization",
+        "targetType": "repository",
+        "type": "custom",
+        "provenance": "manual",
+        "verified": false,
+        "description": "somente incoming",
+        "createdAt": "2026-10-05T00:00:00.000Z"
+      }
+    ],
+    "deletedRelationships": [
+      {
+        "id": "tomb_deleted",
+        "source": "1001",
+        "target": "901",
+        "type": "custom",
+        "deletedAt": "2026-10-15T00:00:00.000Z"
+      }
+    ],
+    "potentialAssessments": {
+      "2": {
+        "repositoryId": 2,
+        "strategicValue": "high",
+        "commercialPotential": "viable",
+        "tags": [
+          "incoming"
+        ],
+        "updatedAt": "2026-10-20T00:00:00.000Z"
+      },
+      "10": {
+        "repositoryId": 10,
+        "strategicValue": "critical",
+        "commercialPotential": "production_ready",
+        "tags": [
+          "incoming"
+        ],
+        "updatedAt": "2026-10-10T00:00:00.000Z"
+      },
+      "1002": {
+        "repositoryId": 1002,
+        "strategicValue": "high",
+        "commercialPotential": "viable",
+        "tags": [],
+        "updatedAt": "2026-10-05T00:00:00.000Z"
+      }
+    }
+  }
+}
