@@ -10,8 +10,22 @@ import { UserAnnotations } from '../src/shared/types.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const projectRoot = path.resolve(__dirname, '..');
-const fixturesDir = path.join(projectRoot, 'fixtures', 'domain');
-const expectedDir = path.join(fixturesDir, 'expected');
+const defaultFixturesDir = path.join(projectRoot, 'fixtures', 'domain');
+const defaultExpectedDir = path.join(defaultFixturesDir, 'expected');
+
+/**
+ * Cenários obrigatórios da matriz de paridade (23).
+ *
+ * FONTE ÚNICA: `fixtures/scenarios.json`, lida também pelo
+ * `equivalence_runner.rs` — não existe lista espelhada para dessincronizar.
+ * Ao adicionar/remover um cenário, atualize esse arquivo (e o ADR 0003, §9)
+ * no mesmo commit. O harness FALHA se qualquer cenário obrigatório estiver
+ * ausente (fixture ou golden): passar com menos cenários avaliados
+ * mascararia uma regressão de cobertura.
+ */
+export const REQUIRED_SCENARIOS: readonly string[] = JSON.parse(
+  fs.readFileSync(path.join(projectRoot, 'fixtures', 'scenarios.json'), 'utf-8')
+) as string[];
 
 export interface ParityScenarioResult {
   scenario: string;
@@ -92,46 +106,133 @@ export function runScenario(scenarioName: string, rawJson: any): ParityScenarioR
   };
 }
 
+export interface ParityCheckOptions {
+  fixturesDir: string;
+  expectedDir: string;
+  /** true = regenera goldens (`--write`); false/ausente = verifica. */
+  write?: boolean;
+  /**
+   * Cenários obrigatórios a exigir. Padrão: {@link REQUIRED_SCENARIOS} (23).
+   * Sobrescritível apenas para testes unitários com diretórios temporários;
+   * o CLI sempre usa a lista completa.
+   */
+  requiredScenarios?: readonly string[];
+}
+
+export interface ParityCheckSummaryEntry {
+  scenario: string;
+  valid: boolean;
+  repos: number;
+  extractedRels: number;
+  hasAnnotations: boolean;
+  status: string;
+}
+
+export interface ParityCheckResult {
+  ok: boolean;
+  failures: string[];
+  summary: ParityCheckSummaryEntry[];
+  /** Quantidade de fixtures `.json` encontradas em `fixturesDir`. */
+  scenariosFound: number;
+}
+
 /**
- * Por padrão VERIFICA: compara a saída TS de cada cenário com o golden
- * commitado em fixtures/domain/expected/ e sai com código != 0 em qualquer
- * divergência. Com `--write`, regenera os goldens (uso explícito e revisado).
+ * Núcleo testável do harness de paridade.
+ *
+ * Por padrão VERIFICA: compara a saída TS de cada cenário com o golden em
+ * `expectedDir` e falha (`ok: false`) em qualquer divergência. Com
+ * `write: true`, regenera os goldens (uso explícito e revisado).
+ *
+ * Falha — nunca passa silenciosamente — quando:
+ * - `fixturesDir` não existe ou não contém nenhum cenário;
+ * - qualquer cenário obrigatório está ausente (fixture faltante);
+ * - no modo verificação, qualquer golden está ausente;
+ * - a saída diverge do golden, ou uma fixture é JSON inválido.
+ *
+ * No modo `write`, fixture obrigatória ausente também falha e NENHUM golden
+ * é gerado (geração parcial mascararia a ausência).
  */
-export function main(argv: string[] = process.argv.slice(2)) {
-  const write = argv.includes('--write');
-  if (write && !fs.existsSync(expectedDir)) {
-    fs.mkdirSync(expectedDir, { recursive: true });
+export function runParityCheck(options: ParityCheckOptions): ParityCheckResult {
+  const { fixturesDir, expectedDir } = options;
+  const write = options.write ?? false;
+  const requiredScenarios = options.requiredScenarios ?? REQUIRED_SCENARIOS;
+  const failures: string[] = [];
+  const summary: ParityCheckSummaryEntry[] = [];
+
+  if (!fs.existsSync(fixturesDir) || !fs.statSync(fixturesDir).isDirectory()) {
+    failures.push(
+      `pasta de fixtures inexistente ou inválida: ${fixturesDir} ` +
+        `(esperados ${requiredScenarios.length} cenários obrigatórios)`
+    );
+    return { ok: false, failures, summary, scenariosFound: 0 };
   }
 
   const files = fs
     .readdirSync(fixturesDir)
     .filter((f) => f.endsWith('.json') && !f.endsWith('.expected.json'))
     .sort();
+  const present = new Set(files.map((f) => path.basename(f, '.json')));
 
-  console.log(`\n===============================================================`);
-  console.log(
-    ` NEXO Domain TS Reference Parity Harness (${write ? 'GENERATE' : 'VERIFY'})`
-  );
-  console.log(` Evaluated Scenarios: ${files.length} fixtures in fixtures/domain/`);
-  console.log(`===============================================================\n`);
+  if (files.length === 0) {
+    failures.push(
+      `nenhum cenário encontrado em ${fixturesDir} (pasta vazia ou sem fixtures .json); ` +
+        `esperados ${requiredScenarios.length} cenários obrigatórios`
+    );
+  }
 
-  const summary: Array<{
-    scenario: string;
-    valid: boolean;
-    repos: number;
-    extractedRels: number;
-    hasAnnotations: boolean;
-    status: string;
-  }> = [];
-  const failures: string[] = [];
+  // Golden órfão (sem fixture correspondente) na verificação: cenário
+  // removido/renomeado não pode deixar resíduo silencioso em expected/.
+  if (!write && fs.existsSync(expectedDir)) {
+    for (const golden of fs.readdirSync(expectedDir).sort()) {
+      if (!golden.endsWith('.expected.json')) continue;
+      const scenario = golden.slice(0, -'.expected.json'.length);
+      if (!present.has(scenario)) {
+        failures.push(
+          `${scenario}: golden órfão em ${path.join(expectedDir, golden)} (sem fixture correspondente)`
+        );
+      }
+    }
+  }
+
+  const missingRequired = requiredScenarios.filter((s) => !present.has(s));
+  for (const scenario of missingRequired) {
+    failures.push(
+      `${scenario}: fixture obrigatória ausente em ${path.join(fixturesDir, `${scenario}.json`)}`
+    );
+  }
+
+  // Geração não pode mascarar ausência: sem todas as fixtures obrigatórias,
+  // falha sem escrever golden algum.
+  if (write && failures.length > 0) {
+    return { ok: false, failures, summary, scenariosFound: files.length };
+  }
+
+  if (write && !fs.existsSync(expectedDir)) {
+    fs.mkdirSync(expectedDir, { recursive: true });
+  }
 
   for (const file of files) {
     const scenarioName = path.basename(file, '.json');
     const filePath = path.join(fixturesDir, file);
     const expectedPath = path.join(expectedDir, `${scenarioName}.expected.json`);
 
-    const rawJson = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
-    const result = runScenario(scenarioName, rawJson);
+    let result: ParityScenarioResult;
+    try {
+      const rawJson = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+      result = runScenario(scenarioName, rawJson);
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      failures.push(`${scenarioName}: fixture inválida ou erro ao avaliar (${message})`);
+      summary.push({
+        scenario: scenarioName,
+        valid: false,
+        repos: 0,
+        extractedRels: 0,
+        hasAnnotations: false,
+        status: 'FAIL (fixture inválida)',
+      });
+      continue;
+    }
     const formatted = JSON.stringify(result, null, 2) + '\n';
 
     let status = 'PASS';
@@ -162,21 +263,51 @@ export function main(argv: string[] = process.argv.slice(2)) {
     });
   }
 
-  console.table(summary);
+  return { ok: failures.length === 0, failures, summary, scenariosFound: files.length };
+}
 
-  if (failures.length > 0) {
-    console.error(`\n✘ Parity check FAILED (${failures.length} cenário(s)):`);
-    for (const failure of failures) console.error(`  - ${failure}`);
-    process.exit(1);
+/**
+ * CLI: traduz o resultado de {@link runParityCheck} para exit code
+ * (0 = ok, 1 = qualquer falha). `options` só é sobrescrito em testes.
+ */
+export function main(
+  argv: string[] = process.argv.slice(2),
+  options?: Partial<ParityCheckOptions>
+): number {
+  const write = argv.includes('--write');
+  const fixturesDir = options?.fixturesDir ?? defaultFixturesDir;
+  const expectedDir = options?.expectedDir ?? defaultExpectedDir;
+  const requiredScenarios = options?.requiredScenarios ?? REQUIRED_SCENARIOS;
+
+  console.log(`\n===============================================================`);
+  console.log(
+    ` NEXO Domain TS Reference Parity Harness (${write ? 'GENERATE' : 'VERIFY'})`
+  );
+  console.log(
+    ` Cenários obrigatórios: ${requiredScenarios.length} (fixtures em ${fixturesDir})`
+  );
+  console.log(`===============================================================\n`);
+
+  const result = runParityCheck({ fixturesDir, expectedDir, write, requiredScenarios });
+
+  if (result.summary.length > 0) {
+    console.table(result.summary);
+  }
+
+  if (!result.ok) {
+    console.error(`\n✘ Parity check FAILED (${result.failures.length} falha(s)):`);
+    for (const failure of result.failures) console.error(`  - ${failure}`);
+    return 1;
   }
 
   console.log(
     write
-      ? `\n✔ ${files.length} golden outputs generated in fixtures/domain/expected/`
-      : `\n✔ All ${files.length} scenarios match the committed golden outputs`
+      ? `\n✔ ${result.scenariosFound} golden outputs generated in ${expectedDir}`
+      : `\n✔ All ${result.scenariosFound} scenarios match the committed golden outputs`
   );
+  return 0;
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  main();
+  process.exit(main());
 }
