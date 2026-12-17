@@ -1,0 +1,103 @@
+{
+  "metadata": {
+    "version": "1.0",
+    "createdAt": "2026-11-01T12:00:00",
+    "referenceDate": "2026-11-01T12:00:00.000",
+    "authenticatedUser": "synthetic-tester",
+    "totalRepositories": 1.0,
+    "legacyMeta": {
+      "z": 1.5,
+      "a": [
+        3.0,
+        "s"
+      ]
+    }
+  },
+  "organizations": [
+    {
+      "id": 902,
+      "login": "minimal-org",
+      "description": null,
+      "repositoryCount": 1e0
+    }
+  ],
+  "repositories": [
+    {
+      "id": 1003,
+      "nodeId": "R_synth_1003",
+      "name": "minimal-repo",
+      "fullName": "minimal-org/minimal-repo",
+      "owner": {
+        "login": "minimal-org",
+        "id": 902,
+        "type": "Organization"
+      },
+      "isPrivate": true,
+      "htmlUrl": "https://github.com/minimal-org/minimal-repo",
+      "description": null,
+      "fork": false,
+      "createdAt": "2025-06-01T00:00:00",
+      "updatedAt": "2026-10-01T00:00:00.000Z",
+      "pushedAt": "2026-10-01T00:00:00.500",
+      "sizeKb": 100.0,
+      "stargazersCount": 0,
+      "watchersCount": 0,
+      "openIssuesCount": 0,
+      "forksCount": 0,
+      "primaryLanguage": null,
+      "archived": false,
+      "disabled": false,
+      "defaultBranch": "main",
+      "affiliation": "owner",
+      "treeSignals": {
+        "hasTests": false,
+        "hasCi": true,
+        "hasDocumentation": false,
+        "readmeFound": false,
+        "contributingFound": false,
+        "licenseFileFound": false,
+        "treeTruncated": false,
+        "treeInspected": true
+      }
+    }
+  ],
+  "relationships": [
+    {
+      "id": "rel_belongs_1003_902",
+      "source": "1003",
+      "target": "902",
+      "sourceType": "repository",
+      "targetType": "organization",
+      "type": "belongs_to",
+      "provenance": "automatic",
+      "verified": true,
+      "createdAt": "2025-06-01T00:00:00"
+    }
+  ],
+  "userAnnotations": {
+    "schemaVersion": "1.0",
+    "exportedAt": "2026-11-01T12:00:00",
+    "authenticatedUser": "synthetic-tester",
+    "manualRelationships": [],
+    "potentialAssessments": {
+      "1003": {
+        "repositoryId": 1003,
+        "strategicValue": "high",
+        "commercialPotential": "viable",
+        "updatedAt": "2026-11-01T12:00:00"
+      }
+    }
+  },
+  "legacyExtra": {
+    "origem": "cli-antiga",
+    "tentativas": 2.0,
+    "flags": [
+      true,
+      null
+    ],
+    "aninhado": {
+      "b": 1,
+      "a": "x"
+    }
+  }
+}
