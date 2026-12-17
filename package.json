@@ -19,7 +19,8 @@
     "test:parity": "tsx scripts/run-parity-check.ts",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.cli.json --noEmit",
-    "sync": "tsx src/cli/index.ts"
+    "sync": "tsx src/cli/index.ts",
+    "test:parity:generate": "tsx scripts/run-parity-check.ts --write"
   },
   "dependencies": {
     "@octokit/rest": "^21.1.1",

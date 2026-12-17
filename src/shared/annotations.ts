@@ -6,20 +6,57 @@ import {
 } from './types.js';
 
 /**
- * Validates whether a date string is a valid ISO timestamp.
+ * Gramática de datas do contrato 1.0, idêntica nos dois lados (TS/Rust):
+ * RFC 3339 com fuso (`Z` ou offset) ou somente data `YYYY-MM-DD` (UTC).
+ * Datetimes ingênuos e formatos livres são rejeitados — `Date.parse` aceitaria
+ * formatos dependentes de fuso local, quebrando o determinismo.
  */
+const RFC3339_RE =
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
+const DATE_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+export function parseStrictDateToMillis(dateStr?: string | null): number | null {
+  if (!dateStr || typeof dateStr !== 'string') return null;
+  let m = DATE_ONLY_RE.exec(dateStr);
+  if (m) {
+    const [, y, mo, d] = m;
+    const dt = new Date(0);
+    dt.setUTCFullYear(+y, +mo - 1, +d);
+    dt.setUTCHours(0, 0, 0, 0);
+    const t = dt.getTime();
+    // Rejeita datas de calendário inexistentes (ex.: 2026-13-01, 2026-02-30).
+    if (dt.getUTCFullYear() !== +y || dt.getUTCMonth() !== +mo - 1 || dt.getUTCDate() !== +d) {
+      return null;
+    }
+    return t;
+  }
+  m = RFC3339_RE.exec(dateStr);
+  if (!m) return null;
+  const [, y, mo, d, h, mi, sec] = m;
+  if (+h > 23 || +mi > 59 || +sec > 59) return null;
+  const dayCheck = new Date(0);
+  dayCheck.setUTCFullYear(+y, +mo - 1, +d);
+  dayCheck.setUTCHours(0, 0, 0, 0);
+  if (
+    dayCheck.getUTCFullYear() !== +y ||
+    dayCheck.getUTCMonth() !== +mo - 1 ||
+    dayCheck.getUTCDate() !== +d
+  ) {
+    return null;
+  }
+  const t = Date.parse(dateStr);
+  return isNaN(t) ? null : t;
+}
+
 export function isValidDate(dateStr?: string | null): boolean {
-  if (!dateStr || typeof dateStr !== 'string') return false;
-  const time = Date.parse(dateStr);
-  return !isNaN(time);
+  return parseStrictDateToMillis(dateStr) !== null;
 }
 
 /**
  * Extracts a comparable timestamp from an ISO date string, falling back to 0 if invalid.
  */
-function getTimestamp(dateStr?: string | null): number {
-  if (!isValidDate(dateStr)) return 0;
-  return new Date(dateStr!).getTime();
+export function getTimestamp(dateStr?: string | null): number {
+  return parseStrictDateToMillis(dateStr) ?? 0;
 }
 
 /**
@@ -57,7 +94,22 @@ export function mergePotentialAssessments(
     }
   }
 
-  return merged;
+  // Ordem determinística de saída: chaves numéricas em ordem numérica,
+  // demais em ordem lexicográfica depois — igual à serialização do Rust.
+  const sorted: Record<string, PotentialAssessment> = {};
+  for (const key of Object.keys(merged).sort(compareAssessmentKeys)) {
+    sorted[key] = merged[key];
+  }
+  return sorted;
+}
+
+function compareAssessmentKeys(a: string, b: string): number {
+  const na = /^\d+$/.test(a) ? Number(a) : null;
+  const nb = /^\d+$/.test(b) ? Number(b) : null;
+  if (na !== null && nb !== null) return na - nb || (a < b ? -1 : a > b ? 1 : 0);
+  if (na !== null) return -1;
+  if (nb !== null) return 1;
+  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 /**
@@ -144,22 +196,30 @@ export function mergeManualRelationships(
     }
   }
 
-  // Deduplicate by ID as well (if an ID was used across different tuples, preserve latest)
-  const idMap = new Map<string, Relationship>();
-  for (const rel of relationMap.values()) {
-    const existing = idMap.get(rel.id);
-    if (!existing) {
-      idMap.set(rel.id, rel);
-    } else {
-      if (getModTime(rel) > getModTime(existing)) {
-        idMap.set(rel.id, rel);
-      }
+  // Deduplicate by ID as well (if an ID was used across different tuples, preserve latest),
+  // preservando a ordem determinística por chave lógica — igual ao Rust.
+  const byLogicalKey = (a: Relationship, b: Relationship) => {
+    const ka = getRelationshipLogicalKey(a);
+    const kb = getRelationshipLogicalKey(b);
+    return ka < kb ? -1 : ka > kb ? 1 : 0;
+  };
+  const mergedRelationships: Relationship[] = [];
+  for (const rel of Array.from(relationMap.values()).sort(byLogicalKey)) {
+    const idx = mergedRelationships.findIndex((r) => r.id === rel.id);
+    if (idx === -1) {
+      mergedRelationships.push(rel);
+    } else if (getModTime(rel) > getModTime(mergedRelationships[idx])) {
+      mergedRelationships[idx] = rel;
     }
   }
 
   return {
-    mergedRelationships: Array.from(idMap.values()),
-    mergedTombstones: Array.from(tombstoneMap.values()),
+    mergedRelationships,
+    mergedTombstones: Array.from(tombstoneMap.values()).sort((a, b) => {
+      const ka = getRelationshipLogicalKey(a);
+      const kb = getRelationshipLogicalKey(b);
+      return ka < kb ? -1 : ka > kb ? 1 : 0;
+    }),
   };
 }
 
@@ -186,7 +246,7 @@ export function mergeUserAnnotations(
   return {
     schemaVersion: '1.0',
     exportedAt: exportedAtOverride || new Date().toISOString(),
-    authenticatedUser: local.authenticatedUser || incoming.authenticatedUser,
+    authenticatedUser: local.authenticatedUser || incoming.authenticatedUser || undefined,
     manualRelationships: mergedRelationships,
     deletedRelationships: mergedTombstones,
     potentialAssessments: mergedAssessments,

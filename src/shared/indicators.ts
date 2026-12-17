@@ -1,10 +1,11 @@
 import { Repository, RepositoryIndicators, IndicatorDetail, TreeSignals } from './types.js';
+import { parseStrictDateToMillis } from './annotations.js';
 
 export function computeIndicators(
   repo: Repository,
   referenceDateStr: string = new Date().toISOString()
 ): RepositoryIndicators {
-  const refDate = new Date(referenceDateStr).getTime();
+  const refDate = parseStrictDateToMillis(referenceDateStr);
   const tree = repo.treeSignals;
 
   // 1. Infraestrutura de Testes
@@ -17,7 +18,7 @@ export function computeIndicators(
   const doc = computeDocumentation(tree, repo);
 
   // 4. Recência de Atividade
-  const activity = computeActivityRecency(repo, refDate);
+  const activity = computeActivityRecency(repo, refDate, referenceDateStr);
 
   // 5. Sinais Básicos de Manutenção
   const maintenance = computeMaintenanceSignals(repo, tree);
@@ -270,8 +271,12 @@ function computeDocumentation(tree: TreeSignals, repo: Repository): IndicatorDet
   };
 }
 
-function computeActivityRecency(repo: Repository, refTimestamp: number): IndicatorDetail {
-  const lastPush = repo.pushedAt ? new Date(repo.pushedAt).getTime() : 0;
+function computeActivityRecency(
+  repo: Repository,
+  refTimestamp: number | null,
+  referenceDateStr: string
+): IndicatorDetail {
+  const lastPush = parseStrictDateToMillis(repo.pushedAt) ?? 0;
   if (!lastPush || isNaN(lastPush)) {
     return {
       id: 'activity_recency',
@@ -280,6 +285,19 @@ function computeActivityRecency(repo: Repository, refTimestamp: number): Indicat
       score: 0,
       summary: 'Data de push inválida ou não informada.',
       inputs: { pushedAt: repo.pushedAt },
+      calculation: 'Sem data de referência disponível.',
+      limitations: ['Impossível calcular a recência sem carimbo de data confiável.'],
+    };
+  }
+
+  if (refTimestamp === null) {
+    return {
+      id: 'activity_recency',
+      name: 'Recência de Atividade',
+      status: 'unknown',
+      score: 0,
+      summary: 'Data de referência inválida ou não informada.',
+      inputs: { referenceDate: referenceDateStr },
       calculation: 'Sem data de referência disponível.',
       limitations: ['Impossível calcular a recência sem carimbo de data confiável.'],
     };

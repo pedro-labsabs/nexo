@@ -38,19 +38,7 @@ pub struct RepositoryIndicators {
 }
 
 fn parse_date_to_millis(date_str: &str) -> Option<i64> {
-    if date_str.trim().is_empty() {
-        return None;
-    }
-    if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(date_str) {
-        return Some(dt.timestamp_millis());
-    }
-    if let Ok(ndt) = chrono::NaiveDateTime::parse_from_str(date_str, "%Y-%m-%dT%H:%M:%S") {
-        return Some(ndt.and_utc().timestamp_millis());
-    }
-    if let Ok(nd) = chrono::NaiveDate::parse_from_str(date_str, "%Y-%m-%d") {
-        return Some(nd.and_hms_opt(0, 0, 0)?.and_utc().timestamp_millis());
-    }
-    None
+    crate::annotations::parse_strict_date_to_millis(date_str)
 }
 
 fn compute_test_infrastructure(tree: &TreeSignals) -> IndicatorDetail {
@@ -63,7 +51,7 @@ fn compute_test_infrastructure(tree: &TreeSignals) -> IndicatorDetail {
             summary: "Árvore de arquivos não inspecionada ou inacessível via API.".into(),
             inputs: serde_json::json!({
                 "treeInspected": false,
-                "inspectionError": tree.inspection_error,
+                "inspectionError": tree.inspection_error.as_deref().filter(|s| !s.is_empty()),
             }),
             calculation: "Nenhum dado de arquivo disponível para inspeção.".into(),
             limitations: vec![
@@ -221,7 +209,12 @@ fn compute_documentation(tree: &TreeSignals, repo: &Repository) -> IndicatorDeta
     let has_desc = repo
         .description
         .as_ref()
-        .map(|d| d.trim().len() > 5)
+        .map(|d| {
+            d.trim_matches(|c: char| (c.is_whitespace() && c != '\u{0085}') || c == '\u{feff}')
+                .encode_utf16()
+                .count()
+                > 5
+        })
         .unwrap_or(false);
 
     let inputs = serde_json::json!({
@@ -331,7 +324,23 @@ fn compute_activity_recency(repo: &Repository, reference_date_str: &str) -> Indi
         };
     }
 
-    let ref_ts = parse_date_to_millis(reference_date_str).unwrap_or(0);
+    let ref_ts = match parse_date_to_millis(reference_date_str) {
+        Some(ts) => ts,
+        None => {
+            return IndicatorDetail {
+                id: "activity_recency".into(),
+                name: "Recência de Atividade".into(),
+                status: IndicatorStatus::Unknown,
+                score: 0,
+                summary: "Data de referência inválida ou não informada.".into(),
+                inputs: serde_json::json!({ "referenceDate": reference_date_str }),
+                calculation: "Sem data de referência disponível.".into(),
+                limitations: vec![
+                    "Impossível calcular a recência sem carimbo de data confiável.".into(),
+                ],
+            };
+        }
+    };
     let diff_ms = (ref_ts - last_push).max(0);
     let diff_days = diff_ms / (1000 * 60 * 60 * 24);
 

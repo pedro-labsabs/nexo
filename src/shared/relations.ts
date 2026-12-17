@@ -1,4 +1,5 @@
 import { Repository, Relationship, Organization } from './types.js';
+import { isValidDate } from './annotations.js';
 
 export function extractExplicitRelationships(
   repos: Repository[],
@@ -13,8 +14,12 @@ export function extractExplicitRelationships(
     knownRepoFullNames.set(repo.fullName.toLowerCase(), repo);
   }
 
+  // Fonte com createdAt inválido/vazio não gera relações (nunca emitir
+  // relação que o próprio validador rejeitaria) — igual ao Rust.
+  const validSources = repos.filter((r) => isValidDate(r.createdAt));
+
   // 1. Relações de Pertencimento (belongs_to): Repo -> Org/Owner
-  for (const repo of repos) {
+  for (const repo of validSources) {
     const ownerLogin = repo.owner.login;
     const orgMatch = orgs.find((o) => o.login.toLowerCase() === ownerLogin.toLowerCase());
     if (orgMatch) {
@@ -35,7 +40,7 @@ export function extractExplicitRelationships(
   }
 
   // 2. Relações Verificadas entre Repositórios a partir de documentação (README)
-  for (const repo of repos) {
+  for (const repo of validSources) {
     const readme = readmeContentsMap[repo.id];
     if (!readme) continue;
 
@@ -57,7 +62,7 @@ export function extractExplicitRelationships(
           verified: true,
           evidence: `Citação explícita encontrada no README de ${repo.fullName} apontando para ${targetRepo.fullName}`,
           description: `Referenciado em documentação de ${repo.name}`,
-          createdAt: repo.createdAt || new Date().toISOString(),
+          createdAt: repo.createdAt || '',
         });
       }
     }
@@ -65,7 +70,7 @@ export function extractExplicitRelationships(
 
   // 3. Relações Verificadas entre Repositórios a partir de manifestos (ex: package.json)
   // REGRA ESTRITA: apenas referências explícitas verificáveis (URLs github/git), sem inferir por nome do pacote
-  for (const repo of repos) {
+  for (const repo of validSources) {
     const manifestStr = manifestContentsMap[repo.id];
     if (!manifestStr) continue;
 
@@ -79,9 +84,9 @@ export function extractExplicitRelationships(
       ];
 
       for (const deps of depSections) {
-        if (!deps || typeof deps !== 'object') continue;
+        if (!deps || typeof deps !== 'object' || Array.isArray(deps)) continue;
 
-        for (const [depPkgName, depTarget] of Object.entries(deps)) {
+        for (const [depPkgName, depTarget] of Object.entries(deps).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
           if (typeof depTarget !== 'string') continue;
 
           // Procura URL GitHub ou specifier git explícito apontando para repositórios conhecidos do portfólio
@@ -108,7 +113,7 @@ export function extractExplicitRelationships(
                   verified: true,
                   evidence: `package.json: dependência "${depPkgName}": "${depTarget}" aponta inequivocamente para ${targetRepo.fullName}`,
                   description: `Dependência declarada em manifesto (${depPkgName})`,
-                  createdAt: repo.createdAt || new Date().toISOString(),
+                  createdAt: repo.createdAt || '',
                 });
               }
             }
@@ -120,7 +125,13 @@ export function extractExplicitRelationships(
     }
   }
 
-  return relationships;
+  // Deduplicação final por id estável (primeira ocorrência vence) — igual ao Rust.
+  const seenIds = new Set<string>();
+  return relationships.filter((r) => {
+    if (seenIds.has(r.id)) return false;
+    seenIds.add(r.id);
+    return true;
+  });
 }
 
 function escapeRegex(string: string) {

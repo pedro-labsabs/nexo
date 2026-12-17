@@ -1,6 +1,7 @@
 pub mod annotations;
 pub mod error;
 pub mod indicators;
+pub mod legacy_import;
 pub mod model;
 pub mod relations;
 pub mod types;
@@ -9,10 +10,11 @@ pub mod validation;
 pub use annotations::{
     CommercialPotential, PotentialAssessment, StrategicValue, UserAnnotations,
     get_relationship_logical_key, get_timestamp, is_valid_date, merge_manual_relationships,
-    merge_potential_assessments, merge_user_annotations,
+    merge_potential_assessments, merge_user_annotations, parse_strict_date_to_millis,
 };
 pub use error::{NexoError, Result};
 pub use indicators::{IndicatorDetail, IndicatorStatus, RepositoryIndicators, compute_indicators};
+pub use legacy_import::{LegacyImport, LegacyNormalization, import_legacy_snapshot};
 pub use model::{
     Affiliation, Organization, OwnerType, Repository, RepositoryOwner, Snapshot, SnapshotMetadata,
     TreeSignals,

@@ -47,7 +47,7 @@ pub struct TreeSignals {
     #[serde(default)]
     pub documentation_evidence: Vec<String>,
     pub readme_found: bool,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub readme_path: Option<String>,
     pub contributing_found: bool,
     pub license_file_found: bool,
@@ -57,7 +57,7 @@ pub struct TreeSignals {
     pub is_empty_repo: bool,
     pub tree_truncated: bool,
     pub tree_inspected: bool,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub inspection_error: Option<String>,
 }
 
@@ -67,11 +67,11 @@ pub struct TreeSignals {
 pub struct Organization {
     pub id: u64,
     pub login: String,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub avatar_url: Option<String>,
-    #[serde(default)]
+    /// Obrigatório e anulável no contrato 1.0 (ausência é rejeitada).
     pub description: Option<String>,
     pub repository_count: u64,
 }
@@ -102,7 +102,7 @@ pub struct Repository {
     pub owner: RepositoryOwner,
     pub is_private: bool,
     pub html_url: String,
-    #[serde(default)]
+    /// Obrigatório e anulável no contrato 1.0 (ausência é rejeitada).
     pub description: Option<String>,
     pub fork: bool,
     pub created_at: String,
@@ -113,7 +113,7 @@ pub struct Repository {
     pub watchers_count: u64,
     pub open_issues_count: u64,
     pub forks_count: u64,
-    #[serde(default)]
+    /// Obrigatório e anulável no contrato 1.0 (ausência é rejeitada).
     pub primary_language: Option<String>,
     #[serde(default)]
     pub languages: BTreeMap<String, u64>,
@@ -122,7 +122,7 @@ pub struct Repository {
     pub default_branch: String,
     pub affiliation: Affiliation,
     pub tree_signals: TreeSignals,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub indicators: Option<crate::indicators::RepositoryIndicators>,
 }
 
@@ -178,12 +178,9 @@ impl Repository {
 #[serde(rename_all = "camelCase")]
 pub struct Snapshot {
     pub metadata: SnapshotMetadata,
-    #[serde(default)]
     pub organizations: Vec<Organization>,
-    #[serde(default)]
     pub repositories: Vec<Repository>,
-    #[serde(default)]
     pub relationships: Vec<Relationship>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub user_annotations: Option<UserAnnotations>,
 }

@@ -5,7 +5,17 @@ export const AffiliationSchema = z.enum(['owner', 'collaborator', 'organization_
 export type Affiliation = z.infer<typeof AffiliationSchema>;
 
 // Tree inspection signals
-export const TreeSignalsSchema = z.object({
+// Alias legado `hasCi` é normalizado para `hasCI` (saída sempre canônica),
+// igual ao serde do Rust.
+export const TreeSignalsSchema = z.preprocess(
+  (val) => {
+    if (val && typeof val === 'object' && !('hasCI' in val) && 'hasCi' in val) {
+      const { hasCi, ...rest } = val as Record<string, unknown>;
+      return { ...rest, hasCI: hasCi };
+    }
+    return val;
+  },
+  z.object({
   hasTests: z.boolean(),
   testEvidence: z.array(z.string()).default([]),
   hasCI: z.boolean(),
@@ -21,7 +31,8 @@ export const TreeSignalsSchema = z.object({
   treeTruncated: z.boolean(),
   treeInspected: z.boolean(),
   inspectionError: z.string().optional(),
-});
+  })
+);
 export type TreeSignals = z.infer<typeof TreeSignalsSchema>;
 
 // Explanatory indicator status
@@ -32,7 +43,7 @@ export const IndicatorDetailSchema = z.object({
   id: z.string(),
   name: z.string(), // Em português para UI
   status: IndicatorStatusSchema,
-  score: z.number().min(0).max(100),
+  score: z.number().int().min(0).max(100),
   summary: z.string(),
   inputs: z.record(z.string(), z.any()),
   calculation: z.string(),
@@ -47,19 +58,19 @@ export const RepositoryIndicatorsSchema = z.object({
   documentation: IndicatorDetailSchema,
   activityRecency: IndicatorDetailSchema,
   maintenanceSignals: IndicatorDetailSchema,
-  overallQualityScore: z.number().min(0).max(100),
+  overallQualityScore: z.number().int().min(0).max(100),
 });
 export type RepositoryIndicators = z.infer<typeof RepositoryIndicatorsSchema>;
 
 // Repository Model
 export const RepositorySchema = z.object({
-  id: z.number(), // Immutable GitHub repository ID
+  id: z.number().int().positive(), // Immutable GitHub repository ID
   nodeId: z.string(),
   name: z.string(),
   fullName: z.string(),
   owner: z.object({
     login: z.string(),
-    id: z.number(),
+    id: z.number().int().positive(),
     avatarUrl: z.string().optional(),
     type: z.enum(['User', 'Organization']),
   }),
@@ -70,13 +81,13 @@ export const RepositorySchema = z.object({
   createdAt: z.string(),
   updatedAt: z.string(),
   pushedAt: z.string(),
-  sizeKb: z.number(),
-  stargazersCount: z.number(),
-  watchersCount: z.number(),
-  openIssuesCount: z.number(),
-  forksCount: z.number(),
+  sizeKb: z.number().int().nonnegative(),
+  stargazersCount: z.number().int().nonnegative(),
+  watchersCount: z.number().int().nonnegative(),
+  openIssuesCount: z.number().int().nonnegative(),
+  forksCount: z.number().int().nonnegative(),
   primaryLanguage: z.string().nullable(),
-  languages: z.record(z.string(), z.number()).default({}),
+  languages: z.record(z.string(), z.number().int().nonnegative()).default({}),
   archived: z.boolean(),
   disabled: z.boolean(),
   defaultBranch: z.string(),
@@ -89,12 +100,12 @@ export type Repository = z.infer<typeof RepositorySchema>;
 
 // Organization summary
 export const OrganizationSchema = z.object({
-  id: z.number(),
+  id: z.number().int().positive(),
   login: z.string(),
   name: z.string().optional(),
   avatarUrl: z.string().optional(),
   description: z.string().nullable(),
-  repositoryCount: z.number(),
+  repositoryCount: z.number().int().nonnegative(),
 });
 export type Organization = z.infer<typeof OrganizationSchema>;
 
@@ -139,7 +150,7 @@ export type RelationshipTombstone = z.infer<typeof RelationshipTombstoneSchema>;
 
 // Optional User-maintained Potential Assessment
 export const PotentialAssessmentSchema = z.object({
-  repositoryId: z.number(),
+  repositoryId: z.number().int().positive(),
   strategicValue: z.enum(['low', 'medium', 'high', 'critical']),
   commercialPotential: z.enum(['none', 'experimental', 'viable', 'production_ready']),
   targetAudience: z.string().optional(),
@@ -166,7 +177,7 @@ export const SnapshotMetadataSchema = z.object({
   createdAt: z.string(),
   referenceDate: z.string(), // Data de corte para cálculo offline determinístico
   authenticatedUser: z.string(),
-  totalRepositories: z.number(),
+  totalRepositories: z.number().int().nonnegative(),
   incompleteSync: z.boolean().default(false),
   syncWarnings: z.array(z.string()).default([]),
 });

@@ -33,6 +33,7 @@ A correspondência de módulos, estruturas de dados, enums e funções entre a c
 | **Relações de Grafo** | `src/shared/relations.ts` | `crates/nexo-domain/src/relations.rs` | `RelationType` ↔ `RelationType`<br>`RelationshipProvenance` ↔ `RelationshipProvenance`<br>`NodeType` ↔ `NodeType`<br>`Relationship` ↔ `Relationship`<br>`RelationshipTombstone` ↔ `RelationshipTombstone`<br>`extractExplicitRelationships(...)` ↔ `extract_explicit_relationships(...)` |
 | **Anotações e Curadoria** | `src/shared/annotations.ts` | `crates/nexo-domain/src/annotations.rs` | `StrategicValue` ↔ `StrategicValue`<br>`CommercialPotential` ↔ `CommercialPotential`<br>`PotentialAssessment` ↔ `PotentialAssessment`<br>`UserAnnotations` ↔ `UserAnnotations`<br>`mergeUserAnnotations(...)` ↔ `merge_user_annotations(...)`<br>`mergeManualRelationships(...)` ↔ `merge_manual_relationships(...)`<br>`mergePotentialAssessments(...)` ↔ `merge_potential_assessments(...)`<br>`getRelationshipLogicalKey(...)` ↔ `get_relationship_logical_key(...)` |
 | **Validação e Integridade** | `src/shared/validation.ts` | `crates/nexo-domain/src/validation.rs` | `ValidationResult<T>` ↔ `Result<T, Vec<ValidationErrorDetail>>`<br>`validateSnapshot(value)` ↔ `validate_snapshot(value)`<br>`validateAnnotations(value)` ↔ `validate_annotations(value)`<br>`ValidationErrorDetail` |
+| **Importação Legada** | `src/shared/legacy-import.ts` | `crates/nexo-domain/src/legacy_import.rs` | `importLegacySnapshot(input)` ↔ `import_legacy_snapshot(value)`<br>`LegacyNormalization {path, description}` (§12) |
 | **Erros e Resultados** | N/A (Exceções soltas) | `crates/nexo-domain/src/error.rs` | `NexoError` (`thiserror`), `Result<T>` |
 | **Estado e Visão** | `src/shared/types.ts` | `crates/nexo-domain/src/types.rs` | `ViewMode` (Dashboard, Graph, Table)<br>`NexoState` (estado de visualização reativo) |
 
@@ -83,7 +84,7 @@ pub struct ValidationErrorDetail {
    - `metadata.version` deve ser estritamente `"1.0"`. Qualquer outro valor (ex: `"2.0"`) é rejeitado com mensagem no caminho `metadata.version`.
    - `userAnnotations.schemaVersion` deve ser estritamente `"1.0"`.
 2. **Campos Obrigatórios:** Ausência de campos indispensáveis (`metadata`, `authenticatedUser`, `name`, `fullName`, `owner`, `id`) emite mensagens no formato `<caminho>: campo obrigatório ausente`.
-3. **Formatação de Datas:** `createdAt`, `updatedAt`, `pushedAt`, `referenceDate`, `exportedAt` e `deletedAt` são validados contra a gramática estrita de RFC 3339 / ISO 8601. Strings arbitrárias ou timestamps corrompidos são rejeitados com `data inválida (esperado formato ISO 8601 / RFC 3339)`.
+3. **Formatação de Datas:** `createdAt`, `updatedAt`, `pushedAt`, `referenceDate`, `exportedAt`, `deletedAt`, `relationships[].createdAt`/`updatedAt` e `potentialAssessments[].updatedAt` são validados contra a gramática estrita de RFC 3339 / ISO 8601. Strings arbitrárias ou timestamps corrompidos são rejeitados com `data inválida (esperado formato ISO 8601 / RFC 3339)`.
 4. **Limites de Escores:** Escores de indicadores pré-computados devem residir no intervalo `[0, 100]`.
 5. **Unicidade de Identidades:** Repositórios e organizações com identificadores (`id`) duplicados geram erro de validação imediato, prevenindo estados corrompidos no grafo e no armazenamento.
 6. **Consistência de Metadados:** Se `metadata.totalRepositories` divergir da contagem de elementos na lista `repositories`, a validação aponta a incongruência no caminho `metadata.totalRepositories`.
@@ -111,16 +112,15 @@ Soma Total                     100%
 #### 1. Infraestrutura de Testes (25%)
 - **Evidências:** Diretórios e arquivos de teste detectados (`test_evidence`).
 - **Pontuação:**
-  - `test_evidence.len() >= 2`: Score 100 (`passed`).
-  - `test_evidence.len() == 1`: Score 70 (`partial`).
-  - `test_evidence.is_empty()`: Score 0 (`failed`).
+  - `hasTests && test_evidence.len() >= 2`: Score 100 (`passed`).
+  - `hasTests && test_evidence.len() == 1`: Score 70 (`partial`).
+  - Sem `hasTests` ou sem evidências: Score 0 (`failed`); árvore truncada sem testes: `unknown`.
 
 #### 2. Configuração de CI (20%)
 - **Evidências:** Workflows de CI detectados (`ci_evidence`), tais como `.github/workflows/` ou `.gitlab-ci.yml`.
 - **Pontuação:**
-  - `ci_evidence.len() >= 2`: Score 100 (`passed`).
-  - `ci_evidence.len() == 1`: Score 80 (`passed`).
-  - `ci_evidence.is_empty()`: Score 0 (`failed`).
+  - `hasCI == true`: Score 100 (`passed`), sem gradação por contagem de evidências.
+  - `hasCI == false`: Score 0 (`failed`); com árvore truncada, `unknown`.
 
 #### 3. Documentação do Projeto (25%)
 - **Pontuação Cumulativa (máx 100):**
@@ -137,8 +137,8 @@ Calculada exclusivamente a partir da diferença em dias corridos entre `referenc
 - $\le 90$ dias: Score 80 (`passed`)
 - $\le 180$ dias: Score 60 (`partial`)
 - $\le 365$ dias: Score 40 (`partial`)
-- $\le 730$ dias (2 anos): Score 20 (`failed`)
-- $> 730$ dias: Score 0 (`failed`)
+- $> 365$ dias: Score 15 (`failed`)
+- `pushedAt` ou `referenceDate` inválidos: `unknown`, Score 0 (ausência de evidência não reprova nem aprova).
 
 #### 5. Sinais de Manutenção (15%)
 - **Repositório Arquivado (`archived == true`):** Score fixo de 10 (`failed`).
@@ -165,7 +165,7 @@ O NEXO segue o princípio da **transparência e honestidade epistemológica**: a
 1. **Árvore de Arquivos Não Inspecionada (`tree_inspected == false`):**
    - Os indicadores de Teste e CI retornam `status: IndicatorStatus::Unknown`, `score: 0`.
    - Limitações explicitam: *"A ausência de acesso à árvore impede checar arquivos. Não foi presumido resultado negativo."*
-   - O indicador de Documentação computa apenas os pontos de descrição pública do repositório (máx 20) com status `Unknown`.
+   - O indicador de Documentação retorna Score 40 com status `Unknown` se houver descrição pública válida (> 5 unidades UTF-16 após trim), ou 0/`Unknown` sem descrição.
 2. **Árvore Truncada pelo GitHub (`tree_truncated == true`):**
    - Se nenhuma evidência positiva de testes for localizada, o status retornado é `Unknown` (e não `Failed`), pois arquivos de teste podem ter sido omitidos em subdiretórios profundos além do limite da API.
 3. **Erros de Inspeção (`inspection_error`):**
@@ -218,12 +218,12 @@ Arestas direcionadas em sentidos opostos (`A -> B` e `B -> A`) produzem chaves d
 
 ## 9. Matriz de Equivalência Transversal (23 Cenários)
 
-Para assegurar 100% de paridade entre TypeScript e Rust, foi construída uma matriz executável de 23 cenários sintéticos em `fixtures/domain/`:
+Para verificar a paridade entre TypeScript e Rust, foi construída uma matriz executável de 23 cenários sintéticos em `fixtures/domain/` (comparação integral de saídas; bordas unicode/regex documentadas na §11):
 
 | ID | Cenário / Fixture | Tipo | Invariante Comprovado |
 |---|---|---|---|
 | 01 | `valid_complete_snapshot.json` | Válido | Snapshot canônico com repositórios, orgs, relações e anotações completas. |
-| 02 | `valid_with_defaults_and_optionals_missing.json` | Válido | Tolerância a campos opcionais nulos ou coleções omitidas com defaults seguros. |
+| 02 | `valid_with_defaults_and_optionals_missing.json` | Válido | Campos opcionais ausentes e coleções omitidas com defaults seguros (`null` em opcional é rejeitado). |
 | 03 | `empty_snapshot.json` | Válido | Snapshot com 0 repositórios, 0 organizações e 0 relações. |
 | 04 | `archived_repository.json` | Válido | Repositório arquivado recebe score 10 em manutenção (`failed`). |
 | 05 | `disabled_repository.json` | Válido | Repositório desativado recebe score 0 na base de manutenção (`partial`). |
@@ -231,7 +231,7 @@ Para assegurar 100% de paridade entre TypeScript e Rust, foi construída uma mat
 | 07 | `truncated_tree.json` | Válido | Árvore truncada pelo GitHub emite `unknown` para ausência de testes. |
 | 08 | `inspection_error.json` | Válido | Erros de inspeção de árvore são registrados estruturadamente nos inputs. |
 | 09 | `different_affiliations.json` | Válido | Exercício completo de `owner`, `collaborator` e `organization_member`. |
-| 10 | `large_ids_and_renamed_entities.json` | Válido | Identificadores de 64 bits (`> 2^31 - 1` e até `8589934592`) sem perda de precisão. |
+| 10 | `large_ids_and_renamed_entities.json` | Válido | Identificadores grandes (`> 2^31 - 1`, até o teto do contrato `2^53 - 1`) sem perda de precisão; acima do teto, rejeitado nos dois lados. |
 | 11 | `precomputed_indicators.json` | Válido | Paridade de serde para snapshots que já contêm indicadores calculados. |
 | 12 | `unknown_and_partial_indicators.json` | Válido | Normalização ponderada com múltiplos indicadores `partial` e `unknown`. |
 | 13 | `belongs_to_relations.json` | Válido | Extração estrita de relações de afiliação e pertencimento a organizações. |
@@ -247,8 +247,8 @@ Para assegurar 100% de paridade entre TypeScript e Rust, foi construída uma mat
 | 23 | `inconsistent_identities.json` | Inválido | Rejeição por IDs duplicados e divergência na contagem de `totalRepositories`. |
 
 ### 9.1 Comandos de Execução e Reprodução
-- **Referência TypeScript:** `npm run test:parity` (executa `scripts/run-parity-check.ts` e valida as golden outputs em `fixtures/domain/expected/`).
-- **Oráculo Rust:** `cargo test -p nexo-domain --test equivalence_runner` (avalia cada cenário em Rust e compara campo a campo com a golden output).
+- **Referência TypeScript:** `npm run test:parity` **verifica** a saída TS contra os goldens commitados e falha (exit != 0) em divergência, se qualquer dos 23 cenários obrigatórios estiver ausente (fixture ou golden), ou se a pasta de fixtures estiver vazia/inexistente — nunca passa avaliando menos cenários. A lista obrigatória tem fonte única em `fixtures/scenarios.json`, lida pelo harness TS (`REQUIRED_SCENARIOS`) e pelo `equivalence_runner.rs` — sem lista espelhada para dessincronizar. Golden órfão em `expected/` (sem fixture correspondente) também falha na verificação. Regenerar goldens é explícito e separado: `npm run test:parity:generate` (`--write`), sempre com revisão do diff; o modo `--write` também falha sem fixture obrigatória e, nesse caso, não gera golden algum (geração parcial não mascara a ausência). Testes negativos do harness: `src/test/parity-harness.test.ts`.
+- **Oráculo Rust:** `cargo test -p nexo-domain --test equivalence_runner` compara a saída Rust **integral** com o golden: indicadores incl. `inputs`, relações incl. `evidence`/`description`/`createdAt`, anotações incl. `authenticatedUser` e assessments completos, e erros de validação com caminho e mensagem.
 - **Suíte Completa:**
   ```bash
   npm run test:parity && cargo test -p nexo-domain --test equivalence_runner
@@ -280,6 +280,74 @@ nexo-domain (Crate de Domínio Pura)
 
 ## 11. Divergências Justificadas e Evolução de Versões
 
-1. **Validação Rigorosa de Datas e Identidades:** O TypeScript histórico tratava datas apenas superficialmente via Zod `.string()`. Em Rust e na suite alinhada de TypeScript, datas são estritamente validadas quanto ao formato RFC 3339 / ISO 8601, e duplicações de IDs de repositório são expressamente proibidas. Essa rigidez adicional foi estendida a ambas as linguagens e verificada pelos cenários 22 e 23.
-2. **Aliasing Permissivo para `hasCI`:** Para garantir que arquivos gravados por versões antigas da CLI Node continuem legíveis pelo motor Rust sem migração manual, `has_ci` aceita tanto `hasCI` quanto `hasCi`.
-3. **Evolução de Esquema:** O formato Snapshot 1.0 é imutável. Caso versões futuras do NEXO demandem campos adicionais, será introduzido o schema 1.1 ou 2.0 com conversor/migrador formal e explícito, preservando sempre a retrocompatibilidade com arquivos legados existentes.
+Correções da revisão da issue #12 (branch `muse/m1-domain-parity-fixes`) alinharam TS e Rust; os itens abaixo são as divergências **em relação ao TS histórico**, aplicadas igualmente nos dois lados e registradas como divergência versionada do contrato 1.0 (sem mudança de formato):
+
+1. **Validação estrita idêntica nos dois lados:** datas na gramática única RFC 3339 com fuso ou `YYYY-MM-DD` (UTC) — datetimes ingênuos, formatos livres, separador espaço, `t`/`z` minúsculos e leap second rejeitados; IDs positivos e únicos (repositórios e organizações) até o teto `2^53 - 1`; contagens/`sizeKb`/`languages` inteiros não-negativos (float integral em JSON, ex. `5.0`, é lido como inteiro nos dois lados); escores inteiros 0–100; `name`/`fullName`/`login`/`authenticatedUser` não-vazios. Erros com caminho tipado e mensagens idênticas nos dois validadores.
+2. **Null × ausente conforme o contrato:** campos anuláveis obrigatórios (`description`, `primaryLanguage`, `Organization.description`) devem estar presentes; campos opcionais rejeitam `null` e são omitidos na serialização quando ausentes. Coleções de anotações ausentes usam default; `null` é rejeitado. Round-trip é idempotente: opcionais sem default ausentes continuam omitidos, e campos com default do contrato (`languages`, evidências, coleções de anotações etc.) são materializados na saída. Campos desconhecidos são descartados nos dois lados (zod/serde), de forma documentada.
+3. **Determinismo:** merge de anotações ordenado por chave lógica, assessments em ordem numérica de chave, `authenticatedUser` vazio equivale a ausente, `exportedAt` gerado em ISO 8601 com milissegundos `Z`; extração de relações sem relógio de parede, duplicatas de `fullName` colapsam num único alvo e a evidência de manifesto é escolhida em ordem alfabética de pacote. Descrição conta unidades UTF-16 nos dois lados.
+4. **Aliasing Permissivo para `hasCI`:** arquivos gravados por versões antigas da CLI Node continuam legíveis: `hasCi` é aceito na entrada e normalizado para `hasCI` na saída, nos dois lados.
+5. **`fork_of` — bloqueado por contrato (aguarda aprovação do mantenedor):** o Snapshot 1.0 não possui campo de origem do fork (`parent`/`source`); só o booleano `fork`. Sem evidência explícita de origem, nenhuma aresta `fork_of` é extraída (nem fabricada) — a fixture `fork_with_proven_origin` carrega a relação pré-gravada no snapshot. **Proposta de extensão de contrato:** adicionar `parentFullName: string | null` (obrigatório e anulável) ao modelo de repositório numa revisão 1.1, preenchido pelo sincronizador a partir de `parent.full_name` da API do GitHub; a extração passaria a gerar `fork_of` somente quando `fork == true`, `parentFullName` presente e o pai existir no snapshot. Não implementado sem aprovação, por ser mudança de contrato.
+6. **`report.ts` fora do escopo da #3:** `generateMarkdownReport` é responsabilidade da issue #4 (persistência, importação/exportação e relatórios completos em Rust); não foi portado na #3 e permanece apenas no TS legado até lá.
+7. **Evolução de Esquema:** O formato Snapshot 1.0 é imutável. Caso versões futuras do NEXO demandem campos adicionais, será introduzido o schema 1.1 ou 2.0 com conversor/migrador formal e explícito, preservando sempre a retrocompatibilidade com arquivos legados existentes.
+
+### 11.1 Tabela antes/depois — TS histórico × contrato estrito atual
+
+"Antes" é o TS histórico pré-validação-estrita: `validateSnapshot` era só o schema zod (`z.string()` para datas e strings-chave, `z.number()` para IDs/contagens/escores), sem checagens semânticas adicionais. "Depois" é o validador estrito espelhado atual (`src/shared/validation.ts` × `crates/nexo-domain/src/validation.rs`, gramática de datas em `src/shared/annotations.ts` × `crates/nexo-domain/src/annotations.rs`). Cada linha é conferível contra esse código e contra `src/test/parity-fixes.test.ts` / `crates/nexo-domain/tests/parity_fixes_tests.rs`.
+
+**Datas** — campos: `metadata.createdAt`, `metadata.referenceDate`, `repositories[].createdAt/updatedAt/pushedAt`, `relationships[].createdAt` (+ `updatedAt` opcional), `userAnnotations.manualRelationships[].createdAt` (+ `updatedAt` opcional), `deletedRelationships[].deletedAt`, `userAnnotations.exportedAt`, `potentialAssessments[].updatedAt`:
+
+| Forma | Exemplo | Antes (TS histórico) | Depois (estrito TS/Rust) |
+|---|---|---|---|
+| RFC 3339 com `Z` | `2026-11-01T12:00:00.000Z` | aceita | aceita (fração de segundos de qualquer tamanho, ex. `.5`, `.123456789`) |
+| RFC 3339 com offset | `2026-11-01T12:00:00-04:00` | aceita | aceita |
+| Somente data | `2026-11-01` | aceita | aceita (meia-noite UTC) |
+| Datetime ingênuo (sem fuso) | `2026-11-01T12:00:00` | aceita (interpretada no fuso local ao converter) | **rejeitada** (só via importação legada, §12, assumindo UTC) |
+| Separador espaço | `2026-11-01 12:00:00Z` | aceita | **rejeitada** |
+| `t`/`z` minúsculos | `2026-11-01t12:00:00z` | aceita | **rejeitada** |
+| Leap second | `2026-11-01T12:00:60Z` | aceita | **rejeitada** (segundos `00`–`59`) |
+| Formato livre | `Nov 1 2026`, `01/11/2026`, `2026/11/01` | aceita (qualquer string) | **rejeitada** |
+| Data de calendário inexistente | `2026-13-01`, `2026-02-30` | aceita | **rejeitada** |
+| String vazia | `""` | aceita | **rejeitada**, exceto `relationships[].updatedAt: ""`, que equivale a ausente |
+| Não-string (número/null/ausente) | `123`, `null` | rejeitada (zod) | rejeitada, com caminho e mensagem tipados |
+
+**Valores numéricos:**
+
+| Campo(s) | Antes (TS histórico) | Depois (estrito TS/Rust) |
+|---|---|---|
+| IDs: `repositories[].id`, `owner.id`, `organizations[].id`, `potentialAssessments[].repositoryId` | qualquer número: `0`, negativo, float não-integral (ex. `1.5`) e acima de `2^53 - 1` (com perda de precisão no `JSON.parse`) eram aceitos | inteiro positivo `1..=9007199254740991` (`2^53 - 1`); `id = 0`, negativo, não-integral e acima do teto **rejeitados** |
+| Contagens/tamanhos: `metadata.totalRepositories`, `sizeKb`, `stargazersCount`, `watchersCount`, `openIssuesCount`, `forksCount`, `organizations[].repositoryCount`, valores de `languages` | qualquer número, incl. negativo e float não-integral | inteiro não-negativo até `2^53 - 1`; negativo/não-integral/acima do teto **rejeitados** |
+| Float integral em campo inteiro | aceito (ex. `sizeKb: 100.0`) | aceito como o inteiro correspondente (`100`) nos dois lados — o `JSON.parse` não distingue `100.0` de `100`, e o Rust faz a mesma leitura |
+| Escores: `indicators.*.score`, `overallQualityScore` | qualquer número em `[0, 100]`, incl. float não-integral (`85.5`) | inteiro em `[0, 100]`; `85.5` **rejeitado**, `85.0` aceito como `85`; fora de `[0, 100]` rejeitado nos dois |
+| IDs duplicados de repositórios/organizações / `totalRepositories` divergente da lista | aceitos (sem checagem semântica) | **rejeitados** com caminho tipado (duplicidade só é checada para repositórios e organizações; relações/assessments não têm essa checagem) |
+
+**Strings-chave e null × ausente:**
+
+| Caso | Antes (TS histórico) | Depois (estrito TS/Rust) |
+|---|---|---|
+| Strings-chave vazias/só-espaços: `metadata.authenticatedUser`, `repositories[].name/fullName`, `owner.login`, `organizations[].login`, `id/source/target` de relações e tombstones | aceitas (`z.string()` sem mínimo) | **rejeitadas** (vazio após trim — whitespace Unicode e BOM; NEL `U+0085` não é trimado nos dois lados) |
+| Demais strings obrigatórias (`nodeId`, `htmlUrl`, `defaultBranch`, `id/name/summary/calculation` de indicadores etc.) | vazia aceita | vazia continua aceita (só o tipo é exigido) |
+| Anulável obrigatório (`description`, `primaryLanguage`, `organizations[].description`) | presente como string ou `null`; ausente rejeitado | **sem mudança de aceitação**; ausente rejeitado, `null` aceito |
+| Opcional sem default (`avatarUrl`, `readmePath`, `inspectionError`, `evidence`, `name` de org, `userAnnotations`, `indicators`, `relationships[].updatedAt` etc.) | ausente aceito, `null` rejeitado | **sem mudança de aceitação**; ausente aceito e omitido na saída, `null` rejeitado |
+| Com default do contrato (`syncWarnings`, `languages`, evidências de `treeSignals`, coleções de anotações, `tags`, `incompleteSync`, `packageJsonFound`, `isEmptyRepo`) | ausente → default, `null` rejeitado (os dois booleanos de `treeSignals` foram adicionados depois, com default `false`, para arquivos antigos continuarem legíveis) | **sem mudança de aceitação**; ausente → default materializado na saída, `null` rejeitado |
+| Obrigatório não-anulável (`metadata`, `repositories`, `organizations`, `relationships`, campos escalares obrigatórios) | ausente ou `null` rejeitados | rejeitados nos dois casos, com caminho e mensagem tipados idênticos TS/Rust |
+| `hasCi` em vez de `hasCI` | rejeitado (campo desconhecido descartado e `hasCI` ausente) | aceito como alias e normalizado para `hasCI` na saída |
+| Campos desconhecidos | descartados silenciosamente (zod) | descartados na validação estrita (zod/serde); na importação legada (§12) a remoção é registrada no relatório |
+| `metadata.version` / `schemaVersion` ≠ `"1.0"` | rejeitado (literal zod) | rejeitado com mensagem tipada; versão desconhecida não é migrável (§12) |
+
+---
+
+## 12. Importação/migração de snapshots 1.0 históricos
+
+Snapshots gravados antes da validação estrita podem conter formas legadas. A maioria já é aceita pela validação estrita (float integral em campo inteiro, defaults ausentes materializados, alias `hasCi` — inclusive divergente, em que o canônico vence — e campos desconhecidos descartados); a única forma aceita **somente** pela importação legada é o datetime ingênuo sem fuso. A importação existe para tornar explícito e auditável o que a validação estrita faria em silêncio, além de normalizar a data ingênua. A migração é **explícita e auditável**, nunca um afrouxamento do validador:
+
+- **API espelhada:** `importLegacySnapshot(input)` em `src/shared/legacy-import.ts` (aceita o texto JSON ou um objeto já analisado) e `import_legacy_snapshot(value)` em `crates/nexo-domain/src/legacy_import.rs` (recebe `&serde_json::Value`). Ambas retornam o snapshot canônico **validado pela validação estrita** mais a lista de normalizações aplicadas (`{path, description}` por item, mesma ordem nos dois lados), ou os erros tipados da validação (`caminho: mensagem` no TS, `ValidationErrorDetail` no Rust). A entrada não é mutada.
+- **Normalizações seguras (somente em campos conhecidos do contrato, nunca em strings/números arbitrários como `indicators.*.inputs`):**
+  1. Datetimes ingênuos `YYYY-MM-DDTHH:MM:SS[.fração]` (fração de segundos de qualquer tamanho) em campos de data — incluindo `manualRelationships[].createdAt/updatedAt` são assumidos **UTC** e reescritos em RFC 3339 com `Z`, desde que sejam data/hora de calendário real. Separador espaço, `t`/`z` minúsculos e formatos livres **não** são normalizados (ambíguos quanto a fuso/formato) e continuam rejeitados.
+  2. Floats integrais em campos inteiros (incl. escores) são convertidos para inteiros e registrados na forma canônica única `<inteiro>.0 -> <inteiro>` nos dois lados (a notação original, ex. `1e0`, não é preservada no relatório). No Rust o `Value` preserva a distinção `5.0` × `5`; no TS a detecção usa a notação original quando a entrada é o texto JSON — se a entrada já é um objeto JS, o `JSON.parse` já apagou a distinção, o valor já é o inteiro e não há o que converter nem registrar (sem perda).
+  3. Coleções opcionais ausentes (e os defaults booleanos `incompleteSync`, `packageJsonFound`, `isEmptyRepo`) são preenchidas com os defaults do contrato e registradas. Estruturas opcionais inteiras ausentes (`userAnnotations`, `indicators`) **não** são fabricadas.
+  4. Alias `hasCi` é renomeado para `hasCI`; se ambos estiverem presentes com o mesmo valor JSON (igualdade por valor: `1` e `1.0` são o mesmo valor), o alias é removido e registrado; valores divergentes são conflito e a importação falha com erro tipado em `treeSignals.hasCI` (não se chuta um dos dois).
+  5. Campos desconhecidos são removidos da forma canônica **e registrados** no relatório **com o valor removido**, serializado canonicamente (chaves ordenadas recursivamente, floats integrais na forma inteira — idêntico nos dois lados) — a perda nunca é silenciosa; quem importa decide se persiste o resultado.
+- **Não normalizável com segurança (continua rejeitado, mesmo formato de erro da validação):** data em formato livre ambíguo ou de calendário inexistente, float não-integral onde inteiro é exigido, `id = 0`/ausente/negativo/acima de `2^53 - 1`, versão desconhecida (`≠ "1.0"`), strings-chave vazias/só-espaços, `null` onde o contrato exige ausência, IDs duplicados e `totalRepositories` divergente. Nenhum valor é arredondado, truncado ou inventado.
+- **Snapshot já canônico** (defaults explícitos, `hasCI`, datas RFC 3339/só-data, inteiros em notação inteira, sem campos desconhecidos) importa com **zero normalizações** e saída idêntica à entrada.
+- **Validação estrita inalterada:** `validateSnapshot`/`validate_snapshot` continuam rejeitando a data ingênua (única forma exclusiva da importação legada) e aceitando float integral, defaults ausentes, alias `hasCi` e descartando campos desconhecidos — sem relatar nada disso. A importação é a porta auditável que normaliza a data ingênua e registra cada ajuste; o resultado dela sempre passa na validação estrita.
+- **Testes espelhados:** `src/test/legacy-import.test.ts` × `crates/nexo-domain/tests/legacy_import_tests.rs` (fixture legado compartilhado `fixtures/legacy/legacy_snapshot_1_0.json` com o relatório completo pinado em `legacy_snapshot_1_0.normalizations.json` — ordem, contagem e descrições exatas idênticas nos dois lados —, canônico com zero normalizações, irrecuperáveis por categoria, validação estrita não afrouxada).

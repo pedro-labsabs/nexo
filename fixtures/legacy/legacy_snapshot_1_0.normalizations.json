@@ -1,0 +1,94 @@
+[
+  {
+    "path": "legacyExtra",
+    "description": "campo desconhecido removido na forma canônica (sem equivalente no contrato 1.0): valor removido: {\"aninhado\":{\"a\":\"x\",\"b\":1},\"flags\":[true,null],\"origem\":\"cli-antiga\",\"tentativas\":2}"
+  },
+  {
+    "path": "metadata.legacyMeta",
+    "description": "campo desconhecido removido na forma canônica (sem equivalente no contrato 1.0): valor removido: {\"a\":[3,\"s\"],\"z\":1.5}"
+  },
+  {
+    "path": "metadata.createdAt",
+    "description": "data ingênua assumida como UTC e reescrita em RFC 3339: \"2026-11-01T12:00:00\" -> \"2026-11-01T12:00:00Z\""
+  },
+  {
+    "path": "metadata.referenceDate",
+    "description": "data ingênua assumida como UTC e reescrita em RFC 3339: \"2026-11-01T12:00:00.000\" -> \"2026-11-01T12:00:00.000Z\""
+  },
+  {
+    "path": "metadata.totalRepositories",
+    "description": "float integral convertido para inteiro: 1.0 -> 1"
+  },
+  {
+    "path": "metadata.incompleteSync",
+    "description": "campo opcional ausente preenchido com default do contrato: false"
+  },
+  {
+    "path": "metadata.syncWarnings",
+    "description": "coleção opcional ausente preenchida com default do contrato: []"
+  },
+  {
+    "path": "repositories[0].createdAt",
+    "description": "data ingênua assumida como UTC e reescrita em RFC 3339: \"2025-06-01T00:00:00\" -> \"2025-06-01T00:00:00Z\""
+  },
+  {
+    "path": "repositories[0].pushedAt",
+    "description": "data ingênua assumida como UTC e reescrita em RFC 3339: \"2026-10-01T00:00:00.500\" -> \"2026-10-01T00:00:00.500Z\""
+  },
+  {
+    "path": "repositories[0].sizeKb",
+    "description": "float integral convertido para inteiro: 100.0 -> 100"
+  },
+  {
+    "path": "repositories[0].languages",
+    "description": "coleção opcional ausente preenchida com default do contrato: {}"
+  },
+  {
+    "path": "repositories[0].treeSignals.testEvidence",
+    "description": "coleção opcional ausente preenchida com default do contrato: []"
+  },
+  {
+    "path": "repositories[0].treeSignals.hasCI",
+    "description": "alias legado hasCi renomeado para hasCI"
+  },
+  {
+    "path": "repositories[0].treeSignals.ciEvidence",
+    "description": "coleção opcional ausente preenchida com default do contrato: []"
+  },
+  {
+    "path": "repositories[0].treeSignals.documentationEvidence",
+    "description": "coleção opcional ausente preenchida com default do contrato: []"
+  },
+  {
+    "path": "repositories[0].treeSignals.packageJsonFound",
+    "description": "campo opcional ausente preenchido com default do contrato: false"
+  },
+  {
+    "path": "repositories[0].treeSignals.isEmptyRepo",
+    "description": "campo opcional ausente preenchido com default do contrato: false"
+  },
+  {
+    "path": "organizations[0].repositoryCount",
+    "description": "float integral convertido para inteiro: 1.0 -> 1"
+  },
+  {
+    "path": "relationships[0].createdAt",
+    "description": "data ingênua assumida como UTC e reescrita em RFC 3339: \"2025-06-01T00:00:00\" -> \"2025-06-01T00:00:00Z\""
+  },
+  {
+    "path": "userAnnotations.exportedAt",
+    "description": "data ingênua assumida como UTC e reescrita em RFC 3339: \"2026-11-01T12:00:00\" -> \"2026-11-01T12:00:00Z\""
+  },
+  {
+    "path": "userAnnotations.deletedRelationships",
+    "description": "coleção opcional ausente preenchida com default do contrato: []"
+  },
+  {
+    "path": "userAnnotations.potentialAssessments.1003.tags",
+    "description": "coleção opcional ausente preenchida com default do contrato: []"
+  },
+  {
+    "path": "userAnnotations.potentialAssessments.1003.updatedAt",
+    "description": "data ingênua assumida como UTC e reescrita em RFC 3339: \"2026-11-01T12:00:00\" -> \"2026-11-01T12:00:00Z\""
+  }
+]
