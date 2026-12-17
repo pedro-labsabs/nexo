@@ -78,6 +78,12 @@ export const RepositorySchema = z.object({
   htmlUrl: z.string(),
   description: z.string().nullable(),
   fork: z.boolean(),
+  // Snapshot 1.1 (ADR 0004): ID imutável do pai imediato e da raiz da rede
+  // de forks. Obrigatórios-anuláveis em 1.1; ausentes em 1.0 (a presença em
+  // 1.0 e a ausência em 1.1 são erros da validação estrita, que conhece a
+  // versão — o schema isolado não). Nunca deduzidos de nome/fullName.
+  parentId: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).nullable().optional(),
+  sourceId: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).nullable().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
   pushedAt: z.string(),
@@ -173,7 +179,7 @@ export type UserAnnotations = z.infer<typeof UserAnnotationsSchema>;
 
 // Snapshot Metadata
 export const SnapshotMetadataSchema = z.object({
-  version: z.literal('1.0'),
+  version: z.enum(['1.0', '1.1']),
   createdAt: z.string(),
   referenceDate: z.string(), // Data de corte para cálculo offline determinístico
   authenticatedUser: z.string(),
@@ -192,3 +198,41 @@ export const SnapshotSchema = z.object({
   userAnnotations: UserAnnotationsSchema.optional(),
 });
 export type Snapshot = z.infer<typeof SnapshotSchema>;
+
+/**
+ * Serializa um snapshot para a forma JSON canônica da sua versão (ADR 0004):
+ * 1.0 SEM `parentId`/`sourceId`; 1.1 COM ambos (null explícito quando null).
+ * Espelho Rust: `Serialize` de `Snapshot` em `crates/nexo-domain/src/model.rs`.
+ * Um snapshot 1.0 com parentId/sourceId não-nulos é estado inconsistente e
+ * lança erro em vez de descartar os campos silenciosamente.
+ */
+export function serializeSnapshot(snapshot: Snapshot): unknown {
+  const version = snapshot.metadata.version;
+  const repositories = snapshot.repositories.map((repo, i) => {
+    const { parentId, sourceId, ...rest } = repo;
+    if (version === '1.0') {
+      if ((parentId ?? null) !== null || (sourceId ?? null) !== null) {
+        throw new Error(
+          `snapshot 1.0 não pode serializar parentId/sourceId não-nulos (repositories[${i}])`
+        );
+      }
+      return rest;
+    }
+    return { ...rest, parentId: parentId ?? null, sourceId: sourceId ?? null };
+  });
+  // Reinsere parentId/sourceId logo após `fork` na ordem canônica das chaves.
+  const ordered = repositories.map((repo) => {
+    if (version === '1.0') return repo;
+    const { parentId, sourceId, ...rest } = repo as Record<string, unknown>;
+    const out: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(rest)) {
+      out[key] = value;
+      if (key === 'fork') {
+        out['parentId'] = parentId;
+        out['sourceId'] = sourceId;
+      }
+    }
+    return out;
+  });
+  return { ...snapshot, repositories: ordered };
+}

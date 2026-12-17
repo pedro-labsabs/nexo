@@ -125,6 +125,36 @@ export function extractExplicitRelationships(
     }
   }
 
+  // 4. Forks com origem comprovada (Snapshot 1.1, ADR 0004): somente com
+  // parentId numérico explícito E pai imediato presente no snapshot
+  // (casado por ID imutável, nunca por nome/fullName e nunca via sourceId
+  // para a raiz). Pai ausente -> nenhuma relação inventada. Snapshot 1.0
+  // não tem parentId, logo nunca gera fork_of por esta via.
+  const reposById = new Map<number, Repository>();
+  for (const repo of repos) {
+    if (!reposById.has(repo.id)) reposById.set(repo.id, repo);
+  }
+  for (const repo of validSources) {
+    if (!repo.fork) continue;
+    const parentId = repo.parentId ?? null;
+    if (parentId === null || parentId === repo.id) continue;
+    const parent = reposById.get(parentId);
+    if (!parent) continue;
+    relationships.push({
+      id: `rel_fork_${repo.id}_${parent.id}`,
+      source: String(repo.id),
+      target: String(parent.id),
+      sourceType: 'repository',
+      targetType: 'repository',
+      type: 'fork_of',
+      provenance: 'automatic',
+      verified: true,
+      evidence: `parentId explícito ${parentId} no snapshot 1.1 aponta para ${parent.fullName} (ID ${parent.id})`,
+      description: `Fork de ${parent.fullName}`,
+      createdAt: repo.createdAt,
+    });
+  }
+
   // Deduplicação final por id estável (primeira ocorrência vence) — igual ao Rust.
   const seenIds = new Set<string>();
   return relationships.filter((r) => {

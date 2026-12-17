@@ -2,7 +2,7 @@ import { Snapshot, SnapshotSchema, UserAnnotations, UserAnnotationsSchema } from
 import { isValidDate } from './annotations.js';
 
 /**
- * Validador estrito do contrato 1.0, espelho exato do validador Rust
+ * Validador estrito do contrato 1.0/1.1, espelho exato do validador Rust
  * (`crates/nexo-domain/src/validation.rs`): mesmos caminhos, mesmas
  * mensagens, mesma ordem de erros e mesma aceitação/rejeição.
  * O zod é usado apenas para normalização final (defaults e descarte de
@@ -153,6 +153,10 @@ export function validateSnapshot(
 
   // 1. Metadata
   let declaredTotal: number | undefined;
+  // Versão conhecida governa as regras de presença de parentId/sourceId
+  // (ADR 0004); versão desconhecida/ausente já gera erro próprio e não
+  // cascateia erros de presença.
+  let snapshotVersion: '1.0' | '1.1' | undefined;
   const metadata = root['metadata'];
   if (metadata === undefined || metadata === null) {
     err(errors, 'metadata', 'campo obrigatório ausente');
@@ -161,11 +165,13 @@ export function validateSnapshot(
     if (version === undefined || version === null) {
       err(errors, 'metadata.version', 'campo obrigatório ausente');
     } else if (typeof version === 'string') {
-      if (version !== '1.0') {
+      if (version === '1.0' || version === '1.1') {
+        snapshotVersion = version;
+      } else {
         err(
           errors,
           'metadata.version',
-          `versão incompatível do schema: esperado 1.0, encontrado ${version}`
+          `versão incompatível do schema: esperado 1.0 ou 1.1, encontrado ${version}`
         );
       }
     } else {
@@ -194,7 +200,9 @@ export function validateSnapshot(
   } else if (Array.isArray(repositories)) {
     actualCount = repositories.length;
     const seen = new Set<number>();
-    repositories.forEach((repo, i) => validateRepositoryEntry(i, repo, seen, errors));
+    repositories.forEach((repo, i) =>
+      validateRepositoryEntry(i, repo, seen, snapshotVersion, errors)
+    );
   } else {
     err(errors, 'repositories', 'esperado array de repositórios');
   }
@@ -247,6 +255,17 @@ export function validateSnapshot(
       errors: result.error.errors.map((e) => `${formatZodPath(e.path)}: ${e.message}`),
     };
   }
+  // Forma interna canônica (ADR 0004): 1.0 sem as chaves (semanticamente
+  // null), 1.1 com ambas presentes (null explícito quando null).
+  for (const repo of result.data.repositories) {
+    if (result.data.metadata.version === '1.0') {
+      delete repo.parentId;
+      delete repo.sourceId;
+    } else {
+      repo.parentId = repo.parentId ?? null;
+      repo.sourceId = repo.sourceId ?? null;
+    }
+  }
   return { success: true, data: result.data };
 }
 
@@ -259,10 +278,57 @@ function formatZodPath(path: (string | number)[]): string {
   return out;
 }
 
+/**
+ * parentId/sourceId (ADR 0004): obrigatórios-anuláveis em 1.1, proibidos em
+ * 1.0. Retorna o estado para a regra cruzada sourceId-sem-parentId:
+ * 'null' só quando presente e explicitamente null (ausente/inválido já
+ * geraram erro próprio e não cascateiam).
+ */
+function validateForkOriginField(
+  repo: Obj,
+  field: 'parentId' | 'sourceId',
+  base: string,
+  version: '1.0' | '1.1' | undefined,
+  ownId: number | undefined,
+  fork: boolean | undefined,
+  errors: Errors
+): number | 'null' | undefined {
+  const path = `${base}.${field}`;
+  if (version === undefined) return undefined;
+  if (version === '1.0') {
+    if (field in repo && repo[field] !== undefined) {
+      err(
+        errors,
+        path,
+        `${field} não é permitido no snapshot 1.0 (campo introduzido na versão 1.1)`
+      );
+    }
+    return undefined;
+  }
+  if (!(field in repo) || repo[field] === undefined) {
+    err(errors, path, 'campo obrigatório ausente');
+    return undefined;
+  }
+  const v = repo[field];
+  if (v === null) return 'null';
+  if (!isNonnegInt(v) || v === 0) {
+    err(errors, path, 'ID inválido');
+    return undefined;
+  }
+  if (ownId !== undefined && v === ownId) {
+    err(errors, path, `${field} não pode referenciar o próprio repositório`);
+  }
+  if (fork === false) {
+    err(errors, path, `${field} não-nulo exige fork=true`);
+  }
+  return v;
+}
+
 function validateRepositoryEntry(
   i: number,
   repoVal: unknown,
   seenRepoIds: Set<number>,
+  snapshotVersion: '1.0' | '1.1' | undefined,
   errors: Errors
 ) {
   const base = `repositories[${i}]`;
@@ -297,6 +363,30 @@ function validateRepositoryEntry(
   reqString(repo, 'htmlUrl', `${base}.htmlUrl`, errors);
   reqNullableString(repo, 'description', `${base}.description`, errors);
   reqBool(repo, 'fork', `${base}.fork`, errors);
+  const fork = typeof repo['fork'] === 'boolean' ? repo['fork'] : undefined;
+  const parentState = validateForkOriginField(
+    repo,
+    'parentId',
+    base,
+    snapshotVersion,
+    id,
+    fork,
+    errors
+  );
+  const sourceState = validateForkOriginField(
+    repo,
+    'sourceId',
+    base,
+    snapshotVersion,
+    id,
+    fork,
+    errors
+  );
+  // Raiz sem pai imediato não faz sentido: fork direto da raiz tem
+  // parentId == sourceId (ADR 0004).
+  if (typeof sourceState === 'number' && parentState === 'null') {
+    err(errors, `${base}.sourceId`, 'sourceId não-nulo exige parentId não-nulo');
+  }
   for (const field of ['createdAt', 'updatedAt', 'pushedAt']) {
     reqDate(repo, field, `${base}.${field}`, errors);
   }

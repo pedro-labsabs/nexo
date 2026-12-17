@@ -54,9 +54,9 @@ afterEach(() => {
 });
 
 describe('parity harness (runParityCheck)', () => {
-  it('expõe a lista explícita dos 23 cenários obrigatórios', () => {
-    expect(REQUIRED_SCENARIOS).toHaveLength(23);
-    expect(new Set(REQUIRED_SCENARIOS).size).toBe(23);
+  it('expõe a lista explícita dos 27 cenários obrigatórios', () => {
+    expect(REQUIRED_SCENARIOS).toHaveLength(27);
+    expect(new Set(REQUIRED_SCENARIOS).size).toBe(27);
     expect(REQUIRED_SCENARIOS).toContain('valid_complete_snapshot');
     expect(REQUIRED_SCENARIOS).toContain('inconsistent_identities');
   });

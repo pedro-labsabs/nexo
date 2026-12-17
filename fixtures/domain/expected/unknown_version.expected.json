@@ -2,7 +2,7 @@
   "scenario": "unknown_version",
   "valid": false,
   "validationErrors": [
-    "metadata.version: versão incompatível do schema: esperado 1.0, encontrado 2.0"
+    "metadata.version: versão incompatível do schema: esperado 1.0 ou 1.1, encontrado 2.0"
   ],
   "indicators": [],
   "extractedRelationships": [],

@@ -14,7 +14,7 @@ const defaultFixturesDir = path.join(projectRoot, 'fixtures', 'domain');
 const defaultExpectedDir = path.join(defaultFixturesDir, 'expected');
 
 /**
- * Cenários obrigatórios da matriz de paridade (23).
+ * Cenários obrigatórios da matriz de paridade (27).
  *
  * FONTE ÚNICA: `fixtures/scenarios.json`, lida também pelo
  * `equivalence_runner.rs` — não existe lista espelhada para dessincronizar.
@@ -112,7 +112,7 @@ export interface ParityCheckOptions {
   /** true = regenera goldens (`--write`); false/ausente = verifica. */
   write?: boolean;
   /**
-   * Cenários obrigatórios a exigir. Padrão: {@link REQUIRED_SCENARIOS} (23).
+   * Cenários obrigatórios a exigir. Padrão: {@link REQUIRED_SCENARIOS} (27).
    * Sobrescritível apenas para testes unitários com diretórios temporários;
    * o CLI sempre usa a lista completa.
    */

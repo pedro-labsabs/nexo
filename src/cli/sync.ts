@@ -7,6 +7,7 @@ import {
   Snapshot,
   TreeSignals,
   Affiliation,
+  serializeSnapshot,
 } from '../shared/types.js';
 import { computeIndicators } from '../shared/indicators.js';
 import { extractExplicitRelationships } from '../shared/relations.js';
@@ -17,21 +18,59 @@ export interface SyncOptions {
   token?: string;
   outputPath?: string;
   annotationsPath?: string;
+  /** Cliente injetável (testes com payload sintético); dispensa o token. */
+  octokit?: Octokit;
+}
+
+/** Origem de fork comprovada por ID (Snapshot 1.1, ADR 0004). */
+export interface ForkOrigin {
+  parentId: number | null;
+  sourceId: number | null;
+}
+
+function validGithubId(value: unknown): number | null {
+  return typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value > 0 &&
+    value <= Number.MAX_SAFE_INTEGER
+    ? value
+    : null;
+}
+
+/**
+ * Busca `parent.id`/`source.id` no detalhe do repositório
+ * (GET /repos/{owner}/{repo}, somente-leitura). O endpoint de lista
+ * (listForAuthenticatedUser) NÃO retorna parent/source — por isso o detalhe
+ * é buscado apenas para repositórios com fork=true. IDs ausentes/inválidos
+ * viram null: parentesco nunca é deduzido de nome/fullName.
+ */
+export async function fetchForkOrigin(
+  octokit: Octokit,
+  owner: string,
+  repo: string
+): Promise<ForkOrigin> {
+  const { data } = await octokit.rest.repos.get({ owner, repo });
+  const parentId = validGithubId((data as any)?.parent?.id);
+  const sourceId = validGithubId((data as any)?.source?.id);
+  // sourceId sem parentId é inconsistência do contrato 1.1: não emitir.
+  return { parentId, sourceId: parentId === null ? null : sourceId };
 }
 
 export async function runSync(options: SyncOptions = {}): Promise<Snapshot> {
   const token = options.token || process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
 
-  if (!token || token.trim().length === 0) {
+  if (!options.octokit && (!token || token.trim().length === 0)) {
     throw new Error(
       'Token de autenticação não encontrado. Defina a variável de ambiente GH_TOKEN ou GITHUB_TOKEN.'
     );
   }
 
-  const octokit = new Octokit({
-    auth: token,
-    userAgent: 'nexo-observatory/1.0',
-  });
+  const octokit =
+    options.octokit ??
+    new Octokit({
+      auth: token,
+      userAgent: 'nexo-observatory/1.0',
+    });
 
   console.log('🔍 Autenticando com a API do GitHub...');
   let authenticatedUser = 'unknown';
@@ -166,6 +205,29 @@ export async function runSync(options: SyncOptions = {}): Promise<Snapshot> {
       }
     }
 
+    // Origem do fork (1.1): detalhe somente-leitura só para forks; falha ou
+    // pai ausente => parentId/sourceId null + aviso (sem relação inventada).
+    let parentId: number | null = null;
+    let sourceId: number | null = null;
+    if (r.fork) {
+      try {
+        const origin = await fetchForkOrigin(octokit, r.owner.login, r.name);
+        parentId = origin.parentId === r.id ? null : origin.parentId;
+        sourceId = parentId === null || origin.sourceId === r.id ? null : origin.sourceId;
+        if (parentId === null) {
+          incompleteSync = true;
+          warnings.push(
+            `Fork sem pai comprovado em ${r.full_name}: detalhe da API não retornou parent.id válido`
+          );
+        }
+      } catch (err: any) {
+        incompleteSync = true;
+        warnings.push(
+          `Falha ao buscar origem do fork em ${r.full_name}: ${err?.message || err}`
+        );
+      }
+    }
+
     const repoObj: Repository = {
       id: r.id,
       nodeId: r.node_id,
@@ -181,6 +243,8 @@ export async function runSync(options: SyncOptions = {}): Promise<Snapshot> {
       htmlUrl: r.html_url,
       description: r.description || null,
       fork: Boolean(r.fork),
+      parentId,
+      sourceId,
       createdAt: r.created_at,
       updatedAt: r.updated_at,
       pushedAt: r.pushed_at || r.updated_at,
@@ -243,7 +307,7 @@ export async function runSync(options: SyncOptions = {}): Promise<Snapshot> {
 
   const snapshot: Snapshot = {
     metadata: {
-      version: '1.0',
+      version: '1.1',
       createdAt: new Date().toISOString(),
       referenceDate,
       authenticatedUser,
@@ -268,7 +332,7 @@ export async function runSync(options: SyncOptions = {}): Promise<Snapshot> {
     fs.mkdirSync(dir, { recursive: true });
   }
 
-  fs.writeFileSync(outPath, JSON.stringify(snapshot, null, 2), 'utf-8');
+  fs.writeFileSync(outPath, JSON.stringify(serializeSnapshot(snapshot), null, 2), 'utf-8');
   console.log(`💾 Snapshot salvo com sucesso em: ${outPath}`);
 
   return snapshot;

@@ -269,6 +269,47 @@ pub fn extract_explicit_relationships(
         }
     }
 
+    // 4. Forks com origem comprovada (Snapshot 1.1, ADR 0004): somente com
+    // parentId numérico explícito E pai imediato presente no snapshot
+    // (casado por ID imutável, nunca por nome/fullName e nunca via sourceId
+    // para a raiz). Pai ausente -> nenhuma relação inventada. Snapshot 1.0
+    // não tem parentId, logo nunca gera fork_of por esta via.
+    let mut repos_by_id: HashMap<u64, &Repository> = HashMap::new();
+    for repo in repos {
+        repos_by_id.entry(repo.id).or_insert(repo);
+    }
+    for repo in repos.iter().filter(|r| valid_source(r)) {
+        if !repo.fork {
+            continue;
+        }
+        let Some(parent_id) = repo.parent_id else {
+            continue;
+        };
+        if parent_id == repo.id {
+            continue;
+        }
+        let Some(parent) = repos_by_id.get(&parent_id) else {
+            continue;
+        };
+        relationships.push(Relationship {
+            id: format!("rel_fork_{}_{}", repo.id, parent.id),
+            source: repo.id.to_string(),
+            target: parent.id.to_string(),
+            source_type: NodeType::Repository,
+            target_type: NodeType::Repository,
+            type_: RelationType::ForkOf,
+            provenance: RelationshipProvenance::Automatic,
+            verified: true,
+            evidence: Some(format!(
+                "parentId explícito {} no snapshot 1.1 aponta para {} (ID {})",
+                parent_id, parent.full_name, parent.id
+            )),
+            description: Some(format!("Fork de {}", parent.full_name)),
+            created_at: repo.created_at.clone(),
+            updated_at: None,
+        });
+    }
+
     // Deduplicação final por id estável (primeira ocorrência vence).
     let mut seen_ids = std::collections::HashSet::new();
     relationships.retain(|r| seen_ids.insert(r.id.clone()));

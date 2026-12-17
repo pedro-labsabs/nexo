@@ -3,7 +3,7 @@ import { validateSnapshot } from './validation.js';
 import { isValidDate } from './annotations.js';
 
 /**
- * Importação/migração explícita de snapshots 1.0 históricos para a forma
+ * Importação/migração explícita de snapshots 1.0/1.1 históricos para a forma
  * canônica estrita (ADR 0003, §12). Espelho Rust:
  * `crates/nexo-domain/src/legacy_import.rs` — mesmas normalizações, mesmos
  * caminhos, mesmas descrições e mesma ordem de relatório.
@@ -14,7 +14,7 @@ import { isValidDate } from './annotations.js';
  * auditáveis, relatando cada uma com caminho e descrição — sem perda
  * silenciosa. O que não é normalizável com segurança (data em formato
  * livre ambíguo, float não-integral onde inteiro é exigido, id=0/ausente,
- * versão desconhecida, hasCI×hasCi divergentes) continua rejeitado com
+ * versão desconhecida, hasCI×hasCi divergentes, parentId/sourceId em snapshot 1.0 ou ausentes em 1.1) continua rejeitado com
  * erro tipado no mesmo formato da validação (`caminho: mensagem`).
  *
  * Normalizações seguras aplicadas:
@@ -89,7 +89,7 @@ function reportUnknownFields(ctx: Ctx, obj: Obj, known: ReadonlySet<string>, pre
       report(
         ctx,
         path,
-        'campo desconhecido removido na forma canônica (sem equivalente no contrato 1.0): ' +
+        'campo desconhecido removido na forma canônica (sem equivalente no contrato 1.0/1.1): ' +
           `valor removido: ${canonicalJson(obj[key])}`
       );
       delete obj[key];
@@ -166,6 +166,8 @@ const REPOSITORY_KEYS = new Set([
   'htmlUrl',
   'description',
   'fork',
+  'parentId',
+  'sourceId',
   'createdAt',
   'updatedAt',
   'pushedAt',
@@ -320,6 +322,11 @@ function normalizeRepository(ctx: Ctx, i: number, repo: Obj) {
   const base = `repositories[${i}]`;
   reportUnknownFields(ctx, repo, REPOSITORY_KEYS, base);
   normalizeIntField(ctx, repo, 'id', `${base}.id`);
+  // parentId/sourceId são campos conhecidos do contrato 1.1: nunca removidos
+  // como desconhecidos, nunca inventados para 1.0 (presença em 1.0 e ausência
+  // em 1.1 são erros da validação estrita). Float integral é normalizado.
+  normalizeIntField(ctx, repo, 'parentId', `${base}.parentId`);
+  normalizeIntField(ctx, repo, 'sourceId', `${base}.sourceId`);
   if (isObj(repo['owner'])) {
     reportUnknownFields(ctx, repo['owner'], OWNER_KEYS, `${base}.owner`);
     normalizeIntField(ctx, repo['owner'], 'id', `${base}.owner.id`);
@@ -482,7 +489,7 @@ function parseJsonText(text: string): { value: unknown; numberSources: Map<strin
 }
 
 /**
- * Importa um snapshot 1.0 histórico (texto JSON ou objeto já analisado),
+ * Importa um snapshot 1.0/1.1 histórico (texto JSON ou objeto já analisado),
  * normalizando para a forma canônica estrita sem perda silenciosa.
  * Retorna o snapshot validado + relatório de normalizações, ou os erros
  * tipados da validação estrita (`caminho: mensagem`). A entrada não é mutada.

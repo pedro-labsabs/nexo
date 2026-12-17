@@ -1,11 +1,11 @@
 [
   {
     "path": "legacyExtra",
-    "description": "campo desconhecido removido na forma canônica (sem equivalente no contrato 1.0): valor removido: {\"aninhado\":{\"a\":\"x\",\"b\":1},\"flags\":[true,null],\"origem\":\"cli-antiga\",\"tentativas\":2}"
+    "description": "campo desconhecido removido na forma canônica (sem equivalente no contrato 1.0/1.1): valor removido: {\"aninhado\":{\"a\":\"x\",\"b\":1},\"flags\":[true,null],\"origem\":\"cli-antiga\",\"tentativas\":2}"
   },
   {
     "path": "metadata.legacyMeta",
-    "description": "campo desconhecido removido na forma canônica (sem equivalente no contrato 1.0): valor removido: {\"a\":[3,\"s\"],\"z\":1.5}"
+    "description": "campo desconhecido removido na forma canônica (sem equivalente no contrato 1.0/1.1): valor removido: {\"a\":[3,\"s\"],\"z\":1.5}"
   },
   {
     "path": "metadata.createdAt",

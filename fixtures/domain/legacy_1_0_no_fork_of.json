@@ -1,0 +1,112 @@
+{
+  "metadata": {
+    "version": "1.0",
+    "createdAt": "2026-11-01T12:00:00.000Z",
+    "referenceDate": "2026-11-01T12:00:00.000Z",
+    "authenticatedUser": "synthetic-tester",
+    "totalRepositories": 2,
+    "incompleteSync": false,
+    "syncWarnings": []
+  },
+  "organizations": [
+    {
+      "id": 901,
+      "login": "synthetic-org",
+      "description": "Synthetic testing organization",
+      "repositoryCount": 2
+    }
+  ],
+  "repositories": [
+    {
+      "id": 1300,
+      "nodeId": "R_synth_1300",
+      "name": "raiz",
+      "fullName": "synthetic-org/raiz",
+      "owner": {
+        "login": "synthetic-org",
+        "id": 901,
+        "type": "Organization"
+      },
+      "isPrivate": false,
+      "htmlUrl": "https://github.com/synthetic-org/raiz",
+      "description": "Original upstream project",
+      "fork": false,
+      "createdAt": "2024-01-01T00:00:00.000Z",
+      "updatedAt": "2026-10-20T00:00:00.000Z",
+      "pushedAt": "2026-10-20T00:00:00.000Z",
+      "sizeKb": 1000,
+      "stargazersCount": 50,
+      "watchersCount": 10,
+      "openIssuesCount": 0,
+      "forksCount": 5,
+      "primaryLanguage": "TypeScript",
+      "archived": false,
+      "disabled": false,
+      "defaultBranch": "main",
+      "affiliation": "owner",
+      "treeSignals": {
+        "hasTests": true,
+        "testEvidence": [
+          "tests/it.test.ts"
+        ],
+        "hasCI": true,
+        "ciEvidence": [
+          ".github/workflows/ci.yml"
+        ],
+        "hasDocumentation": true,
+        "readmeFound": true,
+        "readmePath": "README.md",
+        "contributingFound": true,
+        "licenseFileFound": true,
+        "treeTruncated": false,
+        "treeInspected": true
+      }
+    },
+    {
+      "id": 1301,
+      "nodeId": "R_synth_1301",
+      "name": "fork-legado",
+      "fullName": "synthetic-org/fork-legado",
+      "owner": {
+        "login": "synthetic-org",
+        "id": 901,
+        "type": "Organization"
+      },
+      "isPrivate": false,
+      "htmlUrl": "https://github.com/synthetic-org/fork-legado",
+      "description": "Original upstream project",
+      "fork": true,
+      "createdAt": "2024-01-01T00:00:00.000Z",
+      "updatedAt": "2026-10-20T00:00:00.000Z",
+      "pushedAt": "2026-10-20T00:00:00.000Z",
+      "sizeKb": 1000,
+      "stargazersCount": 50,
+      "watchersCount": 10,
+      "openIssuesCount": 0,
+      "forksCount": 5,
+      "primaryLanguage": "TypeScript",
+      "archived": false,
+      "disabled": false,
+      "defaultBranch": "main",
+      "affiliation": "owner",
+      "treeSignals": {
+        "hasTests": true,
+        "testEvidence": [
+          "tests/it.test.ts"
+        ],
+        "hasCI": true,
+        "ciEvidence": [
+          ".github/workflows/ci.yml"
+        ],
+        "hasDocumentation": true,
+        "readmeFound": true,
+        "readmePath": "README.md",
+        "contributingFound": true,
+        "licenseFileFound": true,
+        "treeTruncated": false,
+        "treeInspected": true
+      }
+    }
+  ],
+  "relationships": []
+}
