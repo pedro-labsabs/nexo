@@ -232,6 +232,19 @@
       "evidence": "Repositório synthetic-org/downstream-custom-fork pertence à organização synthetic-org",
       "description": "Membro da organização synthetic-org",
       "createdAt": "2025-01-01T00:00:00.000Z"
+    },
+    {
+      "id": "rel_fork_1026_1025",
+      "source": "1026",
+      "target": "1025",
+      "sourceType": "repository",
+      "targetType": "repository",
+      "type": "fork_of",
+      "provenance": "automatic",
+      "verified": true,
+      "evidence": "parentId explícito 1025 no snapshot 1.1 aponta para synthetic-org/upstream-template (ID 1025)",
+      "description": "Fork de synthetic-org/upstream-template",
+      "createdAt": "2025-01-01T00:00:00.000Z"
     }
   ],
   "mergedAnnotations": null

@@ -6,6 +6,7 @@ import {
   PotentialAssessment,
   UserAnnotations,
   RelationshipTombstone,
+  serializeSnapshot,
 } from './shared/types.js';
 import { validateSnapshot, validateAnnotations } from './shared/validation.js';
 import { generateMarkdownReport } from './shared/report.js';
@@ -266,7 +267,7 @@ export const App: React.FC = () => {
 
   // Export JSON Snapshot
   const handleExportSnapshot = () => {
-    const json = JSON.stringify(snapshot, null, 2);
+    const json = JSON.stringify(serializeSnapshot(snapshot), null, 2);
     const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

@@ -18,7 +18,7 @@ A **Issue #3** estabeleceu o requisito de construir uma biblioteca Rust (`nexo-d
 2. **Determinismo Temporal:** Qualquer cálculo dependente de tempo (ex: recência de commits/pushes) recebe explicitamente um carimbo `referenceDate` em formato ISO 8601 / RFC 3339. Relógios de sistema locais (`Utc::now()`) são proibidos nos cálculos de domínio, assegurando que o mesmo snapshot produza idênticos resultados em qualquer máquina e época.
 3. **Não-Fabricação e Evidência Rigorosa:** Relações jamais são inferidas por similaridade fonética ou textual de nomes de repositórios. Forks sem repositório pai presente no snapshot nunca geram nós ou arestas artificiais.
 4. **Isolamento de Dados Subjetivos:** Avaliações de negócio (`PotentialAssessment`) e curadoria de arestas manuais residem em `UserAnnotations`, estritamente segregadas dos fatos técnicos do snapshot.
-5. **Oráculo de Testes Cruzados (Cross-Language Equivalence):** Uma suíte com 23 cenários sintéticos de teste é executada concorrentemente no TypeScript e no Rust, comparando saídas normalizadas e garantindo divergência zero.
+5. **Oráculo de Testes Cruzados (Cross-Language Equivalence):** Uma suíte com 27 cenários sintéticos (23 originais + 4 do Snapshot 1.1, ADR 0004) de teste é executada concorrentemente no TypeScript e no Rust, comparando saídas normalizadas e garantindo divergência zero.
 
 ---
 
@@ -81,7 +81,7 @@ pub struct ValidationErrorDetail {
 
 ### 4.1 Invariantes Verificados:
 1. **Contrato de Versão:**
-   - `metadata.version` deve ser estritamente `"1.0"`. Qualquer outro valor (ex: `"2.0"`) é rejeitado com mensagem no caminho `metadata.version`.
+   - `metadata.version` deve ser `"1.0"` ou `"1.1"` (ADR 0004). Qualquer outro valor (ex: `"2.0"`) é rejeitado com mensagem no caminho `metadata.version`.
    - `userAnnotations.schemaVersion` deve ser estritamente `"1.0"`.
 2. **Campos Obrigatórios:** Ausência de campos indispensáveis (`metadata`, `authenticatedUser`, `name`, `fullName`, `owner`, `id`) emite mensagens no formato `<caminho>: campo obrigatório ausente`.
 3. **Formatação de Datas:** `createdAt`, `updatedAt`, `pushedAt`, `referenceDate`, `exportedAt`, `deletedAt`, `relationships[].createdAt`/`updatedAt` e `potentialAssessments[].updatedAt` são validados contra a gramática estrita de RFC 3339 / ISO 8601. Strings arbitrárias ou timestamps corrompidos são rejeitados com `data inválida (esperado formato ISO 8601 / RFC 3339)`.
@@ -216,9 +216,9 @@ Arestas direcionadas em sentidos opostos (`A -> B` e `B -> A`) produzem chaves d
 
 ---
 
-## 9. Matriz de Equivalência Transversal (23 Cenários)
+## 9. Matriz de Equivalência Transversal (26 Cenários)
 
-Para verificar a paridade entre TypeScript e Rust, foi construída uma matriz executável de 23 cenários sintéticos em `fixtures/domain/` (comparação integral de saídas; bordas unicode/regex documentadas na §11):
+Para verificar a paridade entre TypeScript e Rust, foi construída uma matriz executável de 27 cenários sintéticos em `fixtures/domain/` (comparação integral de saídas; bordas unicode/regex documentadas na §11):
 
 | ID | Cenário / Fixture | Tipo | Invariante Comprovado |
 |---|---|---|---|
@@ -238,16 +238,20 @@ Para verificar a paridade entre TypeScript e Rust, foi construída uma matriz ex
 | 14 | `explicit_readme_references.json` | Válido | Extração de referências verificadas via links Markdown e URLs no README. |
 | 15 | `explicit_manifest_dependencies.json` | Válido | Extração de dependências em `package.json` com URLs explícitas de repositórios. |
 | 16 | `manual_and_automatic_relations.json` | Válido | Coexistência ordenada de arestas automáticas (verificadas) e manuais (curadoria). |
-| 17 | `fork_with_proven_origin.json` | Válido | Relacionamento explícito de proveniência para fork com repositório pai conhecido. |
+| 17 | `fork_with_proven_origin.json` | Válido | Snapshot **1.1** (convertida na Etapa 2, ADR 0004): `fork_of` **extraída** de `parentId` numérico com pai presente. |
 | 18 | `fork_without_proven_origin.json` | Válido | Garantia de **zero** arestas fabricadas quando o pai do fork não existe no snapshot. |
 | 19 | `annotations_and_tombstones.json` | Válido | Mesclagem LWW de avaliações, reconciliação de tombstones e não-ressurreição. |
 | 20 | `unknown_version.json` | Inválido | Rejeição imediata de snapshots com versão de schema `"2.0"`. |
 | 21 | `missing_mandatory_fields.json` | Inválido | Rejeição por ausência de campos obrigatórios (`name`, `authenticatedUser`). |
 | 22 | `invalid_types_and_malformed_dates.json` | Inválido | Rejeição por IDs em formato string e carimbos de data ISO malformados. |
 | 23 | `inconsistent_identities.json` | Inválido | Rejeição por IDs duplicados e divergência na contagem de `totalRepositories`. |
+| 24 | `fork_chain_1_1.json` | Válido | Cadeia A←B←C em 1.1: só arestas imediatas C→B e B→A, nenhuma C→A via `sourceId` (ADR 0004). |
+| 25 | `fork_parent_absent_1_1.json` | Válido | Pai imediato ausente com `sourceId` presente: zero `fork_of` inventada (ADR 0004). |
+| 26 | `legacy_1_0_no_fork_of.json` | Válido | Fork legado 1.0 sem campo de origem: lido e válido, zero `fork_of` inventada (ADR 0004). |
+| 27 | `invalid_snapshot_1_1.json` | Inválido | Snapshot 1.1 com `sourceId` não-nulo e `parentId` nulo: rejeitado nos dois lados com o mesmo erro tipado (ADR 0004). |
 
 ### 9.1 Comandos de Execução e Reprodução
-- **Referência TypeScript:** `npm run test:parity` **verifica** a saída TS contra os goldens commitados e falha (exit != 0) em divergência, se qualquer dos 23 cenários obrigatórios estiver ausente (fixture ou golden), ou se a pasta de fixtures estiver vazia/inexistente — nunca passa avaliando menos cenários. A lista obrigatória tem fonte única em `fixtures/scenarios.json`, lida pelo harness TS (`REQUIRED_SCENARIOS`) e pelo `equivalence_runner.rs` — sem lista espelhada para dessincronizar. Golden órfão em `expected/` (sem fixture correspondente) também falha na verificação. Regenerar goldens é explícito e separado: `npm run test:parity:generate` (`--write`), sempre com revisão do diff; o modo `--write` também falha sem fixture obrigatória e, nesse caso, não gera golden algum (geração parcial não mascara a ausência). Testes negativos do harness: `src/test/parity-harness.test.ts`.
+- **Referência TypeScript:** `npm run test:parity` **verifica** a saída TS contra os goldens commitados e falha (exit != 0) em divergência, se qualquer dos 27 cenários obrigatórios estiver ausente (fixture ou golden), ou se a pasta de fixtures estiver vazia/inexistente — nunca passa avaliando menos cenários. A lista obrigatória tem fonte única em `fixtures/scenarios.json`, lida pelo harness TS (`REQUIRED_SCENARIOS`) e pelo `equivalence_runner.rs` — sem lista espelhada para dessincronizar. Golden órfão em `expected/` (sem fixture correspondente) também falha na verificação. Regenerar goldens é explícito e separado: `npm run test:parity:generate` (`--write`), sempre com revisão do diff; o modo `--write` também falha sem fixture obrigatória e, nesse caso, não gera golden algum (geração parcial não mascara a ausência). Testes negativos do harness: `src/test/parity-harness.test.ts`.
 - **Oráculo Rust:** `cargo test -p nexo-domain --test equivalence_runner` compara a saída Rust **integral** com o golden: indicadores incl. `inputs`, relações incl. `evidence`/`description`/`createdAt`, anotações incl. `authenticatedUser` e assessments completos, e erros de validação com caminho e mensagem.
 - **Suíte Completa:**
   ```bash
@@ -286,9 +290,9 @@ Correções da revisão da issue #12 (branch `muse/m1-domain-parity-fixes`) alin
 2. **Null × ausente conforme o contrato:** campos anuláveis obrigatórios (`description`, `primaryLanguage`, `Organization.description`) devem estar presentes; campos opcionais rejeitam `null` e são omitidos na serialização quando ausentes. Coleções de anotações ausentes usam default; `null` é rejeitado. Round-trip é idempotente: opcionais sem default ausentes continuam omitidos, e campos com default do contrato (`languages`, evidências, coleções de anotações etc.) são materializados na saída. Campos desconhecidos são descartados nos dois lados (zod/serde), de forma documentada.
 3. **Determinismo:** merge de anotações ordenado por chave lógica, assessments em ordem numérica de chave, `authenticatedUser` vazio equivale a ausente, `exportedAt` gerado em ISO 8601 com milissegundos `Z`; extração de relações sem relógio de parede, duplicatas de `fullName` colapsam num único alvo e a evidência de manifesto é escolhida em ordem alfabética de pacote. Descrição conta unidades UTF-16 nos dois lados.
 4. **Aliasing Permissivo para `hasCI`:** arquivos gravados por versões antigas da CLI Node continuam legíveis: `hasCi` é aceito na entrada e normalizado para `hasCI` na saída, nos dois lados.
-5. **`fork_of` — bloqueado por contrato (aguarda aprovação do mantenedor):** o Snapshot 1.0 não possui campo de origem do fork (`parent`/`source`); só o booleano `fork`. Sem evidência explícita de origem, nenhuma aresta `fork_of` é extraída (nem fabricada) — a fixture `fork_with_proven_origin` carrega a relação pré-gravada no snapshot. **Proposta de extensão de contrato:** adicionar `parentFullName: string | null` (obrigatório e anulável) ao modelo de repositório numa revisão 1.1, preenchido pelo sincronizador a partir de `parent.full_name` da API do GitHub; a extração passaria a gerar `fork_of` somente quando `fork == true`, `parentFullName` presente e o pai existir no snapshot. Não implementado sem aprovação, por ser mudança de contrato.
+5. **`fork_of` — resolvido pelo Snapshot 1.1 (ADR 0004):** o Snapshot 1.0 não possuía campo de origem do fork (`parent`/`source`); só o booleano `fork`, e nenhuma aresta `fork_of` era extraída sem evidência explícita. A proposta original (`parentFullName`) foi substituída pela decisão do mantenedor (2026-12-16) por **`parentId`/`sourceId` numéricos** (IDs imutáveis do GitHub, obrigatórios-anuláveis em 1.1, proibidos em 1.0), implementada na branch `muse/snapshot-1-1-parent-id`: extração somente com `parentId` explícito e pai imediato presente no snapshot (casado por ID, nunca via `sourceId`), produtor buscando `parent.id`/`source.id` no detalhe só para forks, e matriz de paridade ampliada para 27 cenários. Contrato completo, regras de validação/serialização e justificativas no [ADR 0004](0004-snapshot-1-1-parent-id.md). Snapshots 1.0 continuam legíveis e nunca geram `fork_of` inventada.
 6. **`report.ts` fora do escopo da #3:** `generateMarkdownReport` é responsabilidade da issue #4 (persistência, importação/exportação e relatórios completos em Rust); não foi portado na #3 e permanece apenas no TS legado até lá.
-7. **Evolução de Esquema:** O formato Snapshot 1.0 é imutável. Caso versões futuras do NEXO demandem campos adicionais, será introduzido o schema 1.1 ou 2.0 com conversor/migrador formal e explícito, preservando sempre a retrocompatibilidade com arquivos legados existentes.
+7. **Evolução de Esquema:** O formato Snapshot 1.0 é imutável; o schema 1.1 (ADR 0004) foi introduzido preservando a leitura de arquivos 1.0. Versões futuras devem seguir o mesmo caminho: contrato explícito, retrocompatibilidade de leitura e matriz de paridade ampliada.
 
 ### 11.1 Tabela antes/depois — TS histórico × contrato estrito atual
 
@@ -332,7 +336,7 @@ Correções da revisão da issue #12 (branch `muse/m1-domain-parity-fixes`) alin
 | Obrigatório não-anulável (`metadata`, `repositories`, `organizations`, `relationships`, campos escalares obrigatórios) | ausente ou `null` rejeitados | rejeitados nos dois casos, com caminho e mensagem tipados idênticos TS/Rust |
 | `hasCi` em vez de `hasCI` | rejeitado (campo desconhecido descartado e `hasCI` ausente) | aceito como alias e normalizado para `hasCI` na saída |
 | Campos desconhecidos | descartados silenciosamente (zod) | descartados na validação estrita (zod/serde); na importação legada (§12) a remoção é registrada no relatório |
-| `metadata.version` / `schemaVersion` ≠ `"1.0"` | rejeitado (literal zod) | rejeitado com mensagem tipada; versão desconhecida não é migrável (§12) |
+| `metadata.version` ∉ {`"1.0"`, `"1.1"`} / `schemaVersion` ≠ `"1.0"` | rejeitado (literal zod) | rejeitado com mensagem tipada; versão desconhecida não é migrável (§12); 1.1 aceita desde o ADR 0004 |
 
 ---
 
@@ -345,9 +349,9 @@ Snapshots gravados antes da validação estrita podem conter formas legadas. A m
   1. Datetimes ingênuos `YYYY-MM-DDTHH:MM:SS[.fração]` (fração de segundos de qualquer tamanho) em campos de data — incluindo `manualRelationships[].createdAt/updatedAt` são assumidos **UTC** e reescritos em RFC 3339 com `Z`, desde que sejam data/hora de calendário real. Separador espaço, `t`/`z` minúsculos e formatos livres **não** são normalizados (ambíguos quanto a fuso/formato) e continuam rejeitados.
   2. Floats integrais em campos inteiros (incl. escores) são convertidos para inteiros e registrados na forma canônica única `<inteiro>.0 -> <inteiro>` nos dois lados (a notação original, ex. `1e0`, não é preservada no relatório). No Rust o `Value` preserva a distinção `5.0` × `5`; no TS a detecção usa a notação original quando a entrada é o texto JSON — se a entrada já é um objeto JS, o `JSON.parse` já apagou a distinção, o valor já é o inteiro e não há o que converter nem registrar (sem perda).
   3. Coleções opcionais ausentes (e os defaults booleanos `incompleteSync`, `packageJsonFound`, `isEmptyRepo`) são preenchidas com os defaults do contrato e registradas. Estruturas opcionais inteiras ausentes (`userAnnotations`, `indicators`) **não** são fabricadas.
-  4. Alias `hasCi` é renomeado para `hasCI`; se ambos estiverem presentes com o mesmo valor JSON (igualdade por valor: `1` e `1.0` são o mesmo valor), o alias é removido e registrado; valores divergentes são conflito e a importação falha com erro tipado em `treeSignals.hasCI` (não se chuta um dos dois).
-  5. Campos desconhecidos são removidos da forma canônica **e registrados** no relatório **com o valor removido**, serializado canonicamente (chaves ordenadas recursivamente, floats integrais na forma inteira — idêntico nos dois lados) — a perda nunca é silenciosa; quem importa decide se persiste o resultado.
-- **Não normalizável com segurança (continua rejeitado, mesmo formato de erro da validação):** data em formato livre ambíguo ou de calendário inexistente, float não-integral onde inteiro é exigido, `id = 0`/ausente/negativo/acima de `2^53 - 1`, versão desconhecida (`≠ "1.0"`), strings-chave vazias/só-espaços, `null` onde o contrato exige ausência, IDs duplicados e `totalRepositories` divergente. Nenhum valor é arredondado, truncado ou inventado.
+  4. Alias `hasCi` é renomeado para `hasCI`; se ambos estiverem presentes com o mesmo valor, o alias é removido e registrado; valores divergentes são conflito e a importação falha com erro tipado em `treeSignals.hasCI` (não se chuta um dos dois).
+  5. Campos desconhecidos são removidos da forma canônica **e registrados** no relatório — a perda nunca é silenciosa; quem importa decide se persiste o resultado.
+- **Não normalizável com segurança (continua rejeitado, mesmo formato de erro da validação):** data em formato livre ambíguo ou de calendário inexistente, float não-integral onde inteiro é exigido, `id = 0`/ausente/negativo/acima de `2^53 - 1`, versão desconhecida (`∉ {"1.0", "1.1"}`), strings-chave vazias/só-espaços, `null` onde o contrato exige ausência, IDs duplicados e `totalRepositories` divergente. Nenhum valor é arredondado, truncado ou inventado.
 - **Snapshot já canônico** (defaults explícitos, `hasCI`, datas RFC 3339/só-data, inteiros em notação inteira, sem campos desconhecidos) importa com **zero normalizações** e saída idêntica à entrada.
 - **Validação estrita inalterada:** `validateSnapshot`/`validate_snapshot` continuam rejeitando a data ingênua (única forma exclusiva da importação legada) e aceitando float integral, defaults ausentes, alias `hasCi` e descartando campos desconhecidos — sem relatar nada disso. A importação é a porta auditável que normaliza a data ingênua e registra cada ajuste; o resultado dela sempre passa na validação estrita.
 - **Testes espelhados:** `src/test/legacy-import.test.ts` × `crates/nexo-domain/tests/legacy_import_tests.rs` (fixture legado compartilhado `fixtures/legacy/legacy_snapshot_1_0.json` com o relatório completo pinado em `legacy_snapshot_1_0.normalizations.json` — ordem, contagem e descrições exatas idênticas nos dois lados —, canônico com zero normalizações, irrecuperáveis por categoria, validação estrita não afrouxada).

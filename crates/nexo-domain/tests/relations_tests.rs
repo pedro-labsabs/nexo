@@ -35,6 +35,8 @@ fn make_test_repo(
         html_url: format!("https://github.com/{full_name}"),
         description: Some(format!("Description for {name}")),
         fork,
+        parent_id: None,
+        source_id: None,
         created_at: "2025-01-01T00:00:00Z".to_string(),
         updated_at: "2026-01-01T00:00:00Z".to_string(),
         pushed_at: "2026-01-01T00:00:00Z".to_string(),

@@ -159,7 +159,7 @@ fn test_snapshot_schema_version_mismatch() {
     let base_val: serde_json::Value =
         serde_json::from_str(&demo_raw).expect("failed to parse demo-snapshot.json");
 
-    for bad_version in &["0.9", "2.0", "1.1"] {
+    for bad_version in &["0.9", "2.0", "1.2"] {
         let mut val = base_val.clone();
         val.get_mut("metadata")
             .unwrap()
@@ -171,7 +171,7 @@ fn test_snapshot_schema_version_mismatch() {
         assert!(
             errs.iter()
                 .any(|e| e.path == "metadata.version" && e.message.contains("1.0")),
-            "Expected version mismatch error mentioning 1.0 for version {}, got: {:?}",
+            "Expected version mismatch error mentioning 1.0 ou 1.1 for version {}, got: {:?}",
             bad_version,
             errs
         );

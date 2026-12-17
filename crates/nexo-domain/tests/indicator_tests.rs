@@ -20,6 +20,8 @@ fn make_base_repo() -> Repository {
         html_url: "https://github.com/testorg/sample-project".into(),
         description: Some("Sample description for testing indicators".into()),
         fork: false,
+        parent_id: None,
+        source_id: None,
         created_at: "2025-01-01T00:00:00Z".into(),
         updated_at: "2026-10-15T00:00:00Z".into(),
         pushed_at: "2026-10-15T00:00:00Z".into(),

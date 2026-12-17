@@ -202,7 +202,7 @@ fn req_enum(
     }
 }
 
-/// Valida um Snapshot 1.0 a partir de uma referência a `serde_json::Value`,
+/// Valida um Snapshot 1.0/1.1 a partir de uma referência a `serde_json::Value`,
 /// garantindo integridade de schema, datas ISO, limites de escores e ausência de duplicatas.
 pub fn validate_snapshot(
     value: &Value,
@@ -219,6 +219,10 @@ pub fn validate_snapshot(
 
     // 1. Metadata
     let mut declared_total_repos: Option<u64> = None;
+    // Versão conhecida governa as regras de presença de parentId/sourceId
+    // (ADR 0004); versão desconhecida/ausente já gera erro próprio e não
+    // cascateia erros de presença.
+    let mut snapshot_version: Option<&str> = None;
     match root_obj.get("metadata") {
         None | Some(Value::Null) => {
             err(&mut errors, "metadata".into(), "campo obrigatório ausente");
@@ -233,12 +237,14 @@ pub fn validate_snapshot(
                     );
                 }
                 Some(Value::String(v)) => {
-                    if v != "1.0" {
+                    if v == "1.0" || v == "1.1" {
+                        snapshot_version = Some(if v == "1.0" { "1.0" } else { "1.1" });
+                    } else {
                         err(
                             &mut errors,
                             "metadata.version".into(),
                             &format!(
-                                "versão incompatível do schema: esperado 1.0, encontrado {}",
+                                "versão incompatível do schema: esperado 1.0 ou 1.1, encontrado {}",
                                 v
                             ),
                         );
@@ -284,7 +290,13 @@ pub fn validate_snapshot(
             actual_repos_count = repos.len();
             let mut seen_repo_ids = HashSet::new();
             for (i, repo_val) in repos.iter().enumerate() {
-                validate_repository_entry(i, repo_val, &mut seen_repo_ids, &mut errors);
+                validate_repository_entry(
+                    i,
+                    repo_val,
+                    &mut seen_repo_ids,
+                    snapshot_version,
+                    &mut errors,
+                );
             }
         }
         Some(_) => err(
@@ -375,10 +387,75 @@ pub fn validate_snapshot(
     })
 }
 
+/// Estado de parentId/sourceId para a regra cruzada sourceId-sem-parentId:
+/// `ExplicitNull` só quando presente e explicitamente null (ausente/inválido
+/// já geraram erro próprio e não cascateiam).
+enum ForkOriginState {
+    Value,
+    ExplicitNull,
+    Other,
+}
+
+/// parentId/sourceId (ADR 0004): obrigatórios-anuláveis em 1.1, proibidos em
+/// 1.0. Espelho TS: `validateForkOriginField` em `src/shared/validation.ts`.
+fn validate_fork_origin_field(
+    repo: &Map<String, Value>,
+    field: &str,
+    base: &str,
+    version: Option<&str>,
+    own_id: Option<u64>,
+    fork: Option<bool>,
+    errors: &mut Errors,
+) -> ForkOriginState {
+    let path = format!("{base}.{field}");
+    match version {
+        None => ForkOriginState::Other,
+        Some("1.0") => {
+            if repo.contains_key(field) {
+                err(
+                    errors,
+                    path,
+                    &format!(
+                        "{field} não é permitido no snapshot 1.0 (campo introduzido na versão 1.1)"
+                    ),
+                );
+            }
+            ForkOriginState::Other
+        }
+        Some(_) => match repo.get(field) {
+            None => {
+                err(errors, path, "campo obrigatório ausente");
+                ForkOriginState::Other
+            }
+            Some(Value::Null) => ForkOriginState::ExplicitNull,
+            Some(v) => match as_contract_int(v) {
+                Some(id) if id > 0 => {
+                    if own_id == Some(id) {
+                        err(
+                            errors,
+                            path.clone(),
+                            &format!("{field} não pode referenciar o próprio repositório"),
+                        );
+                    }
+                    if fork == Some(false) {
+                        err(errors, path, &format!("{field} não-nulo exige fork=true"));
+                    }
+                    ForkOriginState::Value
+                }
+                _ => {
+                    err(errors, path, "ID inválido");
+                    ForkOriginState::Other
+                }
+            },
+        },
+    }
+}
+
 fn validate_repository_entry(
     i: usize,
     repo_val: &Value,
     seen_repo_ids: &mut HashSet<u64>,
+    snapshot_version: Option<&str>,
     errors: &mut Errors,
 ) {
     let base = format!("repositories[{}]", i);
@@ -390,7 +467,8 @@ fn validate_repository_entry(
         }
     };
 
-    if let Some(id) = req_positive_id(repo, "id", &format!("{}.id", base), errors)
+    let own_id = req_positive_id(repo, "id", &format!("{}.id", base), errors);
+    if let Some(id) = own_id
         && !seen_repo_ids.insert(id)
     {
         err(
@@ -438,6 +516,36 @@ fn validate_repository_entry(
         errors,
     );
     req_bool(repo, "fork", &format!("{}.fork", base), errors);
+    let fork = repo.get("fork").and_then(|v| v.as_bool());
+    let parent_state = validate_fork_origin_field(
+        repo,
+        "parentId",
+        &base,
+        snapshot_version,
+        own_id,
+        fork,
+        errors,
+    );
+    let source_state = validate_fork_origin_field(
+        repo,
+        "sourceId",
+        &base,
+        snapshot_version,
+        own_id,
+        fork,
+        errors,
+    );
+    // Raiz sem pai imediato não faz sentido: fork direto da raiz tem
+    // parentId == sourceId (ADR 0004).
+    if matches!(source_state, ForkOriginState::Value)
+        && matches!(parent_state, ForkOriginState::ExplicitNull)
+    {
+        err(
+            errors,
+            format!("{base}.sourceId"),
+            "sourceId não-nulo exige parentId não-nulo",
+        );
+    }
     for field in ["createdAt", "updatedAt", "pushedAt"] {
         req_date(repo, field, &format!("{}.{}", base, field), errors);
     }

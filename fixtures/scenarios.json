@@ -21,5 +21,9 @@
   "unknown_version",
   "missing_mandatory_fields",
   "invalid_types_and_malformed_dates",
-  "inconsistent_identities"
+  "inconsistent_identities",
+  "fork_chain_1_1",
+  "fork_parent_absent_1_1",
+  "legacy_1_0_no_fork_of",
+  "invalid_snapshot_1_1"
 ]

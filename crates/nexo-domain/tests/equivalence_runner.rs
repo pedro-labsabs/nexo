@@ -16,7 +16,7 @@ fn get_repo_root() -> PathBuf {
         .to_path_buf()
 }
 
-/// Cenários obrigatórios da matriz de paridade (23).
+/// Cenários obrigatórios da matriz de paridade (27).
 ///
 /// FONTE ÚNICA: `fixtures/scenarios.json`, lida também pelo harness TS
 /// (`scripts/run-parity-check.ts`) — não existe lista espelhada para
@@ -30,7 +30,7 @@ fn all_scenarios() -> Vec<String> {
 }
 
 #[test]
-fn test_all_23_scenarios_exist() {
+fn test_all_required_scenarios_exist() {
     let root = get_repo_root();
     let fixtures_dir = root.join("fixtures").join("domain");
     let expected_dir = fixtures_dir.join("expected");

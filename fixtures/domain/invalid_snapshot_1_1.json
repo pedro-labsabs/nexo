@@ -1,0 +1,163 @@
+{
+  "metadata": {
+    "version": "1.1",
+    "createdAt": "2026-11-01T12:00:00.000Z",
+    "referenceDate": "2026-11-01T12:00:00.000Z",
+    "authenticatedUser": "synthetic-tester",
+    "totalRepositories": 3,
+    "incompleteSync": false,
+    "syncWarnings": []
+  },
+  "organizations": [
+    {
+      "id": 901,
+      "login": "synthetic-org",
+      "description": "Synthetic testing organization",
+      "repositoryCount": 3
+    }
+  ],
+  "repositories": [
+    {
+      "id": 1100,
+      "nodeId": "R_synth_1100",
+      "name": "raiz",
+      "fullName": "synthetic-org/raiz",
+      "owner": {
+        "login": "synthetic-org",
+        "id": 901,
+        "type": "Organization"
+      },
+      "isPrivate": false,
+      "htmlUrl": "https://github.com/synthetic-org/raiz",
+      "description": "Original upstream project",
+      "fork": false,
+      "parentId": null,
+      "sourceId": null,
+      "createdAt": "2024-01-01T00:00:00.000Z",
+      "updatedAt": "2026-10-20T00:00:00.000Z",
+      "pushedAt": "2026-10-20T00:00:00.000Z",
+      "sizeKb": 1000,
+      "stargazersCount": 50,
+      "watchersCount": 10,
+      "openIssuesCount": 0,
+      "forksCount": 5,
+      "primaryLanguage": "TypeScript",
+      "archived": false,
+      "disabled": false,
+      "defaultBranch": "main",
+      "affiliation": "owner",
+      "treeSignals": {
+        "hasTests": true,
+        "testEvidence": [
+          "tests/it.test.ts"
+        ],
+        "hasCI": true,
+        "ciEvidence": [
+          ".github/workflows/ci.yml"
+        ],
+        "hasDocumentation": true,
+        "readmeFound": true,
+        "readmePath": "README.md",
+        "contributingFound": true,
+        "licenseFileFound": true,
+        "treeTruncated": false,
+        "treeInspected": true
+      }
+    },
+    {
+      "id": 1101,
+      "nodeId": "R_synth_1101",
+      "name": "meio",
+      "fullName": "outra-org/meio",
+      "owner": {
+        "login": "outra-org",
+        "id": 901,
+        "type": "Organization"
+      },
+      "isPrivate": false,
+      "htmlUrl": "https://github.com/outra-org/meio",
+      "description": "Original upstream project",
+      "fork": true,
+      "parentId": 1100,
+      "sourceId": 1100,
+      "createdAt": "2024-01-01T00:00:00.000Z",
+      "updatedAt": "2026-10-20T00:00:00.000Z",
+      "pushedAt": "2026-10-20T00:00:00.000Z",
+      "sizeKb": 1000,
+      "stargazersCount": 50,
+      "watchersCount": 10,
+      "openIssuesCount": 0,
+      "forksCount": 5,
+      "primaryLanguage": "TypeScript",
+      "archived": false,
+      "disabled": false,
+      "defaultBranch": "main",
+      "affiliation": "owner",
+      "treeSignals": {
+        "hasTests": true,
+        "testEvidence": [
+          "tests/it.test.ts"
+        ],
+        "hasCI": true,
+        "ciEvidence": [
+          ".github/workflows/ci.yml"
+        ],
+        "hasDocumentation": true,
+        "readmeFound": true,
+        "readmePath": "README.md",
+        "contributingFound": true,
+        "licenseFileFound": true,
+        "treeTruncated": false,
+        "treeInspected": true
+      }
+    },
+    {
+      "id": 1102,
+      "nodeId": "R_synth_1102",
+      "name": "ponta-renomeada",
+      "fullName": "terceira-org/ponta-renomeada",
+      "owner": {
+        "login": "terceira-org",
+        "id": 901,
+        "type": "Organization"
+      },
+      "isPrivate": false,
+      "htmlUrl": "https://github.com/terceira-org/ponta-renomeada",
+      "description": "Original upstream project",
+      "fork": true,
+      "parentId": null,
+      "sourceId": 1100,
+      "createdAt": "2024-01-01T00:00:00.000Z",
+      "updatedAt": "2026-10-20T00:00:00.000Z",
+      "pushedAt": "2026-10-20T00:00:00.000Z",
+      "sizeKb": 1000,
+      "stargazersCount": 50,
+      "watchersCount": 10,
+      "openIssuesCount": 0,
+      "forksCount": 5,
+      "primaryLanguage": "TypeScript",
+      "archived": false,
+      "disabled": false,
+      "defaultBranch": "main",
+      "affiliation": "owner",
+      "treeSignals": {
+        "hasTests": true,
+        "testEvidence": [
+          "tests/it.test.ts"
+        ],
+        "hasCI": true,
+        "ciEvidence": [
+          ".github/workflows/ci.yml"
+        ],
+        "hasDocumentation": true,
+        "readmeFound": true,
+        "readmePath": "README.md",
+        "contributingFound": true,
+        "licenseFileFound": true,
+        "treeTruncated": false,
+        "treeInspected": true
+      }
+    }
+  ],
+  "relationships": []
+}

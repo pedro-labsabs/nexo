@@ -1,4 +1,4 @@
-//! Importação/migração explícita de snapshots 1.0 históricos para a forma
+//! Importação/migração explícita de snapshots 1.0/1.1 históricos para a forma
 //! canônica estrita (ADR 0003, §12). Espelho TS:
 //! `src/shared/legacy-import.ts` — mesmas normalizações, mesmos caminhos,
 //! mesmas descrições e mesma ordem de relatório.
@@ -9,7 +9,8 @@
 //! seguras e auditáveis, relatando cada uma com caminho e descrição — sem
 //! perda silenciosa. O que não é normalizável com segurança (data em
 //! formato livre ambíguo, float não-integral onde inteiro é exigido,
-//! id=0/ausente, versão desconhecida, hasCI×hasCi divergentes) continua
+//! id=0/ausente, versão desconhecida, hasCI×hasCi divergentes,
+//! parentId/sourceId em snapshot 1.0 ou ausentes em 1.1) continua
 //! rejeitado com erro tipado no mesmo formato da validação.
 //!
 //! Normalizações seguras aplicadas:
@@ -115,7 +116,7 @@ fn report_unknown_fields(
         ctx.report(
             path,
             format!(
-                "campo desconhecido removido na forma canônica (sem equivalente no contrato 1.0): valor removido: {removed}"
+                "campo desconhecido removido na forma canônica (sem equivalente no contrato 1.0/1.1): valor removido: {removed}"
             ),
         );
         obj.remove(&key);
@@ -256,6 +257,8 @@ const REPOSITORY_KEYS: &[&str] = &[
     "htmlUrl",
     "description",
     "fork",
+    "parentId",
+    "sourceId",
     "createdAt",
     "updatedAt",
     "pushedAt",
@@ -449,6 +452,11 @@ fn normalize_repository(ctx: &mut Ctx, i: usize, repo: &mut Map<String, Value>) 
     let base = format!("repositories[{i}]");
     report_unknown_fields(ctx, repo, REPOSITORY_KEYS, &base);
     normalize_int_field(ctx, repo, "id", &format!("{base}.id"));
+    // parentId/sourceId são campos conhecidos do contrato 1.1: nunca removidos
+    // como desconhecidos, nunca inventados para 1.0 (presença em 1.0 e ausência
+    // em 1.1 são erros da validação estrita). Float integral é normalizado.
+    normalize_int_field(ctx, repo, "parentId", &format!("{base}.parentId"));
+    normalize_int_field(ctx, repo, "sourceId", &format!("{base}.sourceId"));
     if let Some(Value::Object(owner)) = repo.get_mut("owner") {
         report_unknown_fields(ctx, owner, OWNER_KEYS, &format!("{base}.owner"));
         normalize_int_field(ctx, owner, "id", &format!("{base}.owner.id"));
@@ -644,7 +652,7 @@ fn normalize_snapshot(ctx: &mut Ctx, root: &mut Map<String, Value>) {
     }
 }
 
-/// Importa um snapshot 1.0 histórico, normalizando para a forma canônica
+/// Importa um snapshot 1.0/1.1 histórico, normalizando para a forma canônica
 /// estrita sem perda silenciosa. Retorna o snapshot validado + relatório de
 /// normalizações, ou os erros tipados da validação estrita. A entrada não é
 /// mutada.

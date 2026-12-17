@@ -1,0 +1,10 @@
+{
+  "scenario": "invalid_snapshot_1_1",
+  "valid": false,
+  "validationErrors": [
+    "repositories[2].sourceId: sourceId não-nulo exige parentId não-nulo"
+  ],
+  "indicators": [],
+  "extractedRelationships": [],
+  "mergedAnnotations": null
+}
